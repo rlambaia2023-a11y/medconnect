@@ -141,3 +141,48 @@ act('mEdit', async el => {
 });
 onForm('mSave', async d => { await db.update('clinics', { id: d.id }, { plan_status: d.plan_status, trial_until: d.trial_until ? new Date(d.trial_until + 'T23:59:00').toISOString() : null, paid_until: d.paid_until || null, master_notes: d.master_notes || null }); closeModal(); toast('Consultório atualizado.', 'ok'); router(); });
 act('mPw', async el => { const pw = await askText('Nova senha do médico', 'Nova senha (mín. 8)', { value: 'Mc' + Math.random().toString(36).slice(2, 8) + '!', ok: 'Definir' }); if (!pw) return; await db.fn('conta', { action: 'definir_senha', clinic_id: el.dataset.id, password: pw }); modal('Senha definida', `<p>Nova senha: <code>${esc(pw)}</code></p><p class="small muted">Envie ao médico por um canal seguro.</p>`); });
+
+/* ---------- Google: Agenda e Gmail do consultório ---------- */
+const GOOGLE_TESTE = 'medconectamed@gmail.com'; // conta de teste do sistema; cada cliente troca pela própria
+route('/google', async (_, q) => {
+  const c = S.clinic;
+  const st = (await db.rpc('google_status', { p_clinic: c.id }).catch(() => null))?.[0] || null;
+  const hint = c.google_email_hint || GOOGLE_TESTE;
+  if (q.get('ok')) after(() => toast('Conta Google conectada!', 'ok'));
+  return html`<div class="pagehead"><h1>Google: agenda e e-mail</h1></div>
+    ${q.get('erro') ? html`<div class="banner bad">${q.get('erro')}</div>` : ''}
+    <div class="card ${st ? 'hi' : ''}"><h2>${icon('globe')} Conta Google do consultório</h2>
+      ${st ? html`<p>Conectado como <b>${st.google_email}</b> desde ${fDT(st.connected_at)}.${st.last_sync_at ? html` <span class="tiny muted">Última sincronização: ${fDT(st.last_sync_at)}.</span>` : ''}</p>
+        ${st.last_error ? html`<div class="banner bad">${st.last_error}</div>` : html`<p class="small ok-t">${icon('check')} Funcionando.</p>`}`
+      : html`<p class="small muted">Nenhuma conta conectada. Conecte o Gmail do consultório para o sistema configurar tudo sozinho.</p>`}
+      <form data-form="gConnect" class="stack" style="margin-top:10px">
+        <label class="fl">E-mail Gmail do consultório (para clientes novos, troque pelo Gmail deles)
+          <input class="in" name="hint" type="email" required value="${st?.google_email || hint}" placeholder="consultorio@gmail.com"></label>
+        <div class="row"><button class="btn primary">${icon('globe')} ${st ? 'Trocar / reconectar conta Google' : 'Conectar com o Google'}</button>
+          ${st ? html`<button type="button" class="btn" data-act="gTest">${icon('check')} Testar agenda e e-mail</button><button type="button" class="btn danger" data-act="gOff">Desconectar</button>` : ''}</div>
+        <p class="tiny muted">Na tela do Google, entre com essa conta e marque <b>todas</b> as permissões (Agenda e enviar e-mails). Pode trocar de conta quando quiser.</p>
+      </form></div>
+    ${st ? html`<div class="card"><h2>O que o sistema faz sozinho</h2>
+      <form data-form="gPrefs" class="stack">
+        <label class="chk"><input type="checkbox" name="cal" ${st.sync_calendar ? 'checked' : ''}> Colocar cada consulta na Agenda Google (com o link da sala, status e dados do paciente). Cancelou, sai da agenda; remarcou, muda o horário.</label>
+        <label class="chk"><input type="checkbox" name="mail" ${st.send_emails ? 'checked' : ''}> Enviar e-mails aos pacientes pelo Gmail do consultório: consulta agendada, confirmada (com o link da sala), remarcada e cancelada.</label>
+        <div><button class="btn primary">Salvar</button></div></form></div>` : html`<div class="card"><h2>Depois de conectar</h2><ul class="small">
+        <li>Cada consulta nova entra na sua Agenda Google, com o link da sala de vídeo.</li>
+        <li>O paciente recebe os e-mails (agendada, confirmada, remarcada, cancelada) saindo do seu Gmail.</li>
+        <li>Nada mais para configurar: vale também para as consultas marcadas pela página de agendamento.</li></ul></div>`}`;
+}, { need: 'staff' });
+onForm('gConnect', async d => {
+  const hint = d.hint.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hint)) throw new Error('Informe um e-mail válido.');
+  if (hint !== S.clinic.google_email_hint) { await db.update('clinics', { id: S.clinic.id }, { google_email_hint: hint }); S.clinic.google_email_hint = hint; }
+  const r = await db.fn('google', { action: 'auth_url', clinic_id: S.clinic.id, login_hint: hint });
+  location.href = r.url;
+});
+onForm('gPrefs', async d => { await db.rpc('google_settings', { p_clinic: S.clinic.id, p_calendar: !!d.cal, p_emails: !!d.mail }); toast('Salvo.', 'ok'); router(); });
+act('gTest', async () => {
+  const r = await db.fn('google', { action: 'test', clinic_id: S.clinic.id });
+  const ok = r.agenda === 'ok' && r.email === 'ok';
+  toast(ok ? 'Agenda e e-mail funcionando! Confira a caixa de entrada da conta Google.' : `Agenda: ${r.agenda} · E-mail: ${r.email}`, ok ? 'ok' : 'bad');
+  router();
+});
+act('gOff', async () => { if (!await confirmBox('Desconectar a conta Google? As consultas deixam de ir para a agenda e os e-mails param.', 'Desconectar', true)) return; await db.fn('google', { action: 'disconnect', clinic_id: S.clinic.id }); toast('Conta Google desconectada.', 'ok'); router(); });

@@ -1,7 +1,7 @@
 /* ===== ConsultaOn · moldura (topo, menu, sino) ===== */
 const NAV_STAFF = [
   ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'], ['testar-sala', 'video', 'Testar áudio e vídeo'],
-  ['-', 'Meu consultório'], ['meu-consultorio', 'brush', 'Marca e página'], ['servicos', 'tag', 'Consultas e valores'], ['horarios', 'clock', 'Horários'], ['pagamentos', 'card', 'Regras de pagamento'], ['plano', 'shield', 'Meu plano'],
+  ['-', 'Meu consultório'], ['meu-consultorio', 'brush', 'Marca e página'], ['servicos', 'tag', 'Consultas e valores'], ['horarios', 'clock', 'Horários'], ['pagamentos', 'card', 'Regras de pagamento'], ['google', 'globe', 'Google: agenda e e-mail'], ['plano', 'shield', 'Meu plano'],
 ];
 let NOTIF = { list: [], unread: 0, at: 0 };
 async function loadNotif(force) {
