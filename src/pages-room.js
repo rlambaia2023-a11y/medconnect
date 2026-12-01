@@ -55,7 +55,7 @@ act('rFlip', () => ROOM?.flip());
 act('rScreen', () => ROOM?.screen());
 act('rPanel', () => document.getElementById('rPanel')?.classList.toggle('closed'));
 act('rChat', () => { document.getElementById('rChatBox').classList.toggle('hidden'); document.getElementById('chatDot').classList.add('hidden'); });
-act('rLeave', async () => { if (ROOM?.staff) { if (await confirmBox('Sair da sala? A consulta continua “em andamento” até você finalizar.', 'Sair')) go('#/consulta/' + ROOM.a.id); } else if (await confirmBox('Sair da consulta?', 'Sair')) go('#/minha-area'); });
+act('rLeave', async () => { if (ROOM?.test) { if (await confirmBox('Sair da sala de teste?', 'Sair')) go(isStaff() ? '#/testar-sala' : '#/'); return; } if (ROOM?.staff) { if (await confirmBox('Sair da sala? A consulta continua “em andamento” até você finalizar.', 'Sair')) go('#/consulta/' + ROOM.a.id); } else if (await confirmBox('Sair da consulta?', 'Sair')) go('#/minha-area'); });
 act('rFinish', async () => {
   if (!await confirmBox('Finalizar a consulta? O paciente recebe a pesquisa de atendimento.', 'Finalizar')) return;
   await db.update('appointments', { id: ROOM.a.id }, { status: 'finalizada', finished_at: new Date().toISOString() });
