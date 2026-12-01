@@ -203,6 +203,24 @@ Deno.serve(async (req) => {
       const r = await sync(String(b.appointment_id || ""), String(b.kind || ""), b.old_status ?? null, String(b.new_status || ""));
       return out(r);
     }
+    // checagem diária (pg_cron): renova o acesso de cada consultório; se cair, avisa no sino do sistema (uma vez)
+    if (b.action === "health") {
+      if (!req.headers.get("x-sync-secret") || req.headers.get("x-sync-secret") !== await secret()) return fail("Não autorizado.", 401);
+      const links = (await admin.from("google_links").select("*")).data || [];
+      const res: Record<string, string> = {};
+      for (const l of links) {
+        const hadError = !!l.last_error;
+        try {
+          await tokenFromRefresh(l);
+          if (hadError && /expirou|recusou/.test(l.last_error)) await admin.from("google_links").update({ last_error: null }).eq("clinic_id", l.clinic_id);
+          res[l.clinic_id] = "ok";
+        } catch (e) {
+          res[l.clinic_id] = "falhou";
+          if (!hadError) await admin.from("notifications").insert({ clinic_id: l.clinic_id, kind: "google", text: `A conexão com o Google (${l.google_email}) caiu. Reconecte em "Google: agenda e e-mail" para a agenda e os e-mails voltarem a funcionar.`, link: "#/google" });
+        }
+      }
+      return out({ checked: links.length, res });
+    }
 
     const clinicId = String(b.clinic_id || "");
     const user = await staffOf(req, clinicId);
