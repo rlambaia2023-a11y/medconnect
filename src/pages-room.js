@@ -27,6 +27,7 @@ route('/sala/:id', async ({ id }) => {
         <div class="lobby" id="rLobby"><div class="card"><h2>${staff ? 'Pronto para atender?' : 'Pronto para entrar?'}</h2><p class="small muted">Confira se a câmera e o microfone estão funcionando. Use fone de ouvido se puder.</p><button class="btn primary lg block" data-act="rJoin">${icon('video')} Entrar na sala agora</button><p class="tiny muted" id="rLobbyErr"></p></div></div>
       </div>
       ${staff ? html`<aside class="rpanel" id="rPanel"><h3>${p?.name}</h3><div class="tiny muted">${a.type_name || ''} · ${fTime(a.starts_at)}${p?.birth_date ? ' · ' + Math.floor((Date.now() - parseYmd(p.birth_date)) / 31557600000) + ' anos' : ''}</div>${a.reason ? html`<p class="small"><b>Motivo:</b> ${a.reason}</p>` : ''}
+        <div class="fl">Link da sala para o paciente<div class="row">${roomLinkButtons(a, p)}</div></div>
         <label class="fl">Anotações (salva sozinho)<textarea class="in notes" id="apNote" data-id="${a.id}" rows="12">${note?.text || ''}</textarea></label><div class="tiny muted" id="noteSt"></div>
         <button class="btn sm block" data-act="docSend" data-pid="${a.patient_id}" data-aid="${a.id}">${icon('up')} Enviar documento ao paciente</button>
         <button class="btn danger block" data-act="rFinish">${icon('check')} Finalizar consulta</button></aside>` : ''}
