@@ -1,0 +1,5 @@
+revoke all on function public._appt_notify(), public._doc_notify(), public._guard_patient(), public._guard_plan(), public._receipt_changed(), public._sync_status(uuid) from public, anon, authenticated;
+revoke execute on function public.book_online(text, uuid, timestamptz, text, boolean, boolean), public.patient_action(uuid, text, text), public.save_my_patient(text, text, text, date, text), public.send_feedback(uuid, int, int, text), public.is_master(), public.my_clinic_ids(), public.my_patient_ids() from public, anon;
+grant execute on function public.book_online(text, uuid, timestamptz, text, boolean, boolean), public.patient_action(uuid, text, text), public.save_my_patient(text, text, text, date, text), public.send_feedback(uuid, int, int, text), public.is_master(), public.my_clinic_ids(), public.my_patient_ids() to authenticated;
+alter function public.deposit_required(public.appointments) set search_path = public;
+alter function public._clinic_open(public.clinics) set search_path = public;
