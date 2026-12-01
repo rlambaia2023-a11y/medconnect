@@ -37,7 +37,7 @@ function shell(body, nav) {
     </header>
     ${staff && S.clinic && !clinicOpen(S.clinic) ? html`<div class="banner bad">Sua página de agendamento está fora do ar (${S.clinic.plan_status === 'suspenso' ? 'plano suspenso' : 'período de teste encerrado'}). <a href="#/plano">Ver meu plano</a></div>` : ''}
     <div class="shell ${staff ? '' : 'noside'}">${side}<main>${body}</main></div>
-    <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>`;
+    <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a> · Ideia e Criação: HarrisonCosta@2026</footer>`;
 }
 const clinicOpen = c => c.plan_status === 'ativo' || (c.plan_status === 'teste' && (!c.trial_until || new Date(c.trial_until) > new Date()));
 

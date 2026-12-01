@@ -12,11 +12,20 @@ icons = src / 'icons'
 svg = {'icon.svg': (icons / 'icon.svg').read_text(), 'logo.svg': (root / 'brand' / 'logo.svg').read_text()}
 pngs = {f.name: base64.b64encode(f.read_bytes()).decode() for f in sorted(icons.glob('*.png'))}
 sw = (src / 'sw.js').read_text().replace('__VER__', hashlib.sha1(out.encode()).hexdigest()[:10])
+# páginas legais públicas (/privacidade, /termos): exigidas pelo Google para publicar o app OAuth
+LEGAL_TPL = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · ConsultaOn</title><link rel="icon" href="/icon.svg">
+<style>body{{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#141a33;background:#f6f9fb;line-height:1.6}}header{{background:#00628C;color:#fff;padding:14px 20px}}header a{{color:#fff;text-decoration:none;font-weight:700}}main{{max-width:780px;margin:24px auto;background:#fff;border:1px solid #e2e9ef;border-radius:14px;padding:24px 28px}}h1{{color:#00628C;margin-top:0}}h2{{font-size:1.1rem;margin-top:28px}}.upd{{color:#5b6680;font-size:.9rem}}a{{color:#00628C}}code{{background:#eef4f8;padding:1px 5px;border-radius:5px}}footer{{text-align:center;color:#7b879c;font-size:.85rem;padding:20px}}@media(max-width:600px){{main{{margin:0;border-radius:0;padding:18px 16px}}}}</style></head>
+<body><header><a href="/">ConsultaOn</a></header><main>{body}</main><footer><a href="/privacidade">Política de Privacidade</a> · <a href="/termos">Termos de Serviço</a> · ConsultaOn · Conecte seu consultório ao mundo.</footer></body></html>'''
+legal = {
+  '/privacidade': LEGAL_TPL.format(title='Política de Privacidade', body=(src / 'legal' / 'privacidade.html').read_text(encoding='utf-8')),
+  '/termos': LEGAL_TPL.format(title='Termos de Serviço', body=(src / 'legal' / 'termos.html').read_text(encoding='utf-8')),
+}
 server = r'''// ConsultaOn – servidor (Railway / Bun). Gerado por scripts/build.py — edite src/ e rode o build.
 const HTML = __HTML__;
 const SVG = __SVG__;
 const PNGS = Object.fromEntries(Object.entries(__PNGS__).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))]));
 const SW = __SW__;
+const LEGAL = __LEGAL__;
 const URL_SB = Bun.env.SUPABASE_URL || "";
 const KEY_SB = Bun.env.SUPABASE_KEY || "";
 let ICE = [];
@@ -90,6 +99,7 @@ Bun.serve({
     const png = PNGS[pathname.slice(1)];
     if (png) return new Response(png, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
     if (pathname === "/sw.js") return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/" } });
+    if (LEGAL[pathname]) return new Response(LEGAL[pathname], { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
     if (pathname === "/manifest.webmanifest") return new Response(manifest, { headers: { "Content-Type": "application/manifest+json" } });
     return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...sec } });
   },
@@ -128,6 +138,6 @@ Bun.serve({
 });
 console.log("ConsultaOn no ar");
 '''
-server = server.replace('__HTML__', json.dumps(out, ensure_ascii=False)).replace('__SVG__', json.dumps(svg)).replace('__PNGS__', json.dumps(pngs)).replace('__SW__', json.dumps(sw))
+server = server.replace('__HTML__', json.dumps(out, ensure_ascii=False)).replace('__SVG__', json.dumps(svg)).replace('__PNGS__', json.dumps(pngs)).replace('__SW__', json.dumps(sw)).replace('__LEGAL__', json.dumps(legal, ensure_ascii=False))
 (dist / 'index.tsx').write_text(server)
 print('ok', len(out), 'bytes html;', len(server), 'bytes server')

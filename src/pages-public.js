@@ -38,7 +38,7 @@ route('/', async () => {
       <li><b>Coloque sua marca</b><span>Envie a logomarca, escolha as cores, defina horários, valores e a chave PIX.</span></li>
       <li><b>Divulgue o link</b><span>Coloque na bio do Instagram e no WhatsApp. O paciente agenda, paga e entra na sala.</span></li>
     </ol><a class="btn primary lg" href="#/criar-conta">Criar meu consultório agora</a></section>
-    <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>
+    <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a> · Ideia e Criação: HarrisonCosta@2026</footer>
   </div>`;
 }, { shell: false });
 
@@ -83,7 +83,7 @@ route('/criar-conta', async () => {
       <label class="fl">E-mail de acesso<input class="in" name="email" type="email" required autocomplete="email"></label>
       <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
       <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os termos de uso e a política de privacidade (LGPD) do ConsultaOn.</label>
+      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a> (LGPD) do ConsultaOn.</label>
       <div class="formerr hidden span2"></div>
       <button class="btn primary block span2">Criar meu consultório</button>
     </form>
