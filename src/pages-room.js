@@ -3,6 +3,7 @@ let ROOM = null;
 window.__leave = () => { if (!ROOM) return; try { ROOM.stop(); } catch { } ROOM = null; };
 
 route('/sala/:id', async ({ id }) => {
+  if (!navigator.onLine || Sync.offline) return html`<div class="room-msg"><h2>Sem internet</h2><p class="muted">A videochamada precisa de conexão. Assim que a internet voltar, toque em “Tentar de novo”. O resto do sistema continua funcionando e salvando neste aparelho.</p><button class="btn primary" data-act="reload">Tentar de novo</button><a class="btn" href="${isStaff() ? '#/painel' : '#/minha-area'}">Voltar</a></div>`;
   const a = await db.one('appointments', { eq: { id } });
   if (!a) return html`<div class="room-msg"><h2>Consulta não encontrada</h2><a class="btn" href="#/">Voltar</a></div>`;
   const staff = isStaff();

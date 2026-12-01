@@ -226,3 +226,5 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 .mtvid{width:100%;aspect-ratio:16/9;object-fit:contain;background:#06142b;border-radius:12px;margin-bottom:10px;display:block} .mtvid.mirror{transform:scaleX(-1)}
 .mtmeter{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 6px} .mtmeter span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),#7ad39a);transition:width .08s}
 .mtaudio{width:100%;margin-top:10px} .bad-t{color:var(--bad)} .card h2 .icon{width:20px;height:20px;vertical-align:-3px;margin-right:4px}
+.netpill{border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;white-space:nowrap;background:var(--brand-50);color:var(--brand)}
+.netpill.off{background:#fff3cd;color:#7a5600}.netpill.sync{background:var(--brand-50);color:var(--brand)}.netpill.bad{background:var(--bad-50);color:var(--bad)}

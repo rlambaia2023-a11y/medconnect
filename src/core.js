@@ -89,7 +89,7 @@ const db = {
     if (auth?.access_token) headers.Authorization = 'Bearer ' + auth.access_token;
     let res;
     try { res = await fetch(CFG.url + path, { method: opt.method || 'GET', headers, body: opt.rawBody || (opt.body !== undefined ? JSON.stringify(opt.body) : undefined) }); }
-    catch { throw new Error('Sem conexão com a internet.'); }
+    catch { const e = new Error('Sem conexão com a internet.'); e.net = true; throw e; }
     if (res.status === 401 && retry && auth?.refresh_token && !path.startsWith('/auth/')) { if (await Auth.refresh()) return db.req(path, opt, false); }
     const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
     if (!res.ok) { const err = new Error(traduzErro(data?.error || data?.msg || data?.message || data?.error_description || ('Erro ' + res.status))); err.status = res.status; throw err; }
@@ -141,16 +141,28 @@ async function loadSession(force) {
   if (S.ready && !force) return;
   S.ready = true;
   if (!AUTH.get()) return;
-  try { S.user = await db.req('/auth/v1/user'); } catch { AUTH.del(); S.user = null; return; }
-  const [mem, adm, pats] = await Promise.all([
-    db.list('clinic_members', { eq: { user_id: S.user.id } }),
-    db.list('platform_admins', {}).catch(() => []),
-    db.list('patients', { eq: { user_id: S.user.id }, select: 'id,clinic_id,name,cpf,birth_date,phone,email' }),
-  ]);
-  S.master = adm.length > 0; S.member = mem[0] || null; S.patients = pats;
-  S.clinic = S.member ? await db.one('clinics', { eq: { id: S.member.clinic_id } }) : null;
-  S.pclinic = !S.member && pats.length ? await db.one('clinics', { eq: { id: pats[0].clinic_id } }).catch(() => null) : null;
+  const sessKey = () => 'co_sess' + (TAB.on() ? '_tab' : '');
+  try { S.user = await db.req('/auth/v1/user'); }
+  catch (e) {
+    /* sem internet: continua com a última sessão guardada neste aparelho */
+    const cached = e.net || e.status >= 500 ? LS.get(sessKey()) : null;
+    if (cached) { Object.assign(S, cached); applyBrand(S.clinic || S.pclinic); return; }
+    if (!e.net) AUTH.del();
+    S.user = null; return;
+  }
+  try {
+    const [mem, adm, pats] = await Promise.all([
+      db.list('clinic_members', { eq: { user_id: S.user.id } }),
+      db.list('platform_admins', {}).catch(() => []),
+      db.list('patients', { eq: { user_id: S.user.id }, select: 'id,clinic_id,name,cpf,birth_date,phone,email' }),
+    ]);
+    S.master = adm.length > 0; S.member = mem[0] || null; S.patients = pats;
+    S.clinic = S.member ? await db.one('clinics', { eq: { id: S.member.clinic_id } }) : null;
+    S.pclinic = !S.member && pats.length ? await db.one('clinics', { eq: { id: pats[0].clinic_id } }).catch(() => null) : null;
+    LS.set(sessKey(), { user: S.user, master: S.master, member: S.member, patients: S.patients, clinic: S.clinic, pclinic: S.pclinic });
+  } catch (e) { const c = LS.get(sessKey()); if (c) Object.assign(S, c); }
   applyBrand(S.clinic || S.pclinic);
+  if (typeof Sync !== 'undefined') { Sync.count().then(n => { if (n && navigator.onLine) Sync.flush(); }); setTimeout(() => offWarm(), 1500); }
 }
 const isStaff = () => !!S.member;
 const isPatient = () => !!S.user && !S.member;

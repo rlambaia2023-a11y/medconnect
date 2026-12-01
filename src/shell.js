@@ -26,10 +26,11 @@ function shell(body, nav) {
       <a href="#" data-act="logout">${icon('logout')}<span>Sair</span></a>
       <div class="powered">${LOGO_MARK()} ConsultaOn</div>
     </nav><div class="scrim" data-act="menu"></div>` : '';
+  after(() => netPill());
   if (staff) after(async () => { await loadNotif(); const d = document.getElementById('bellDot'); if (d) { d.textContent = NOTIF.unread; d.classList.toggle('hidden', !NOTIF.unread); } });
   return html`<header class="topbar">
       ${staff ? html`<button class="iconbtn only-m" data-act="menu" aria-label="Menu">${icon('menu')}</button>` : ''}
-      ${brandBlock()}<span class="sp"></span>
+      ${brandBlock()}<span class="sp"></span>${S.user ? html`<button class="netpill" id="netpill" data-act="netInfo" hidden></button>` : ''}
       ${staff ? html`<button class="iconbtn" data-act="bell" aria-label="Avisos">${icon('bell')}<span class="dot hidden" id="bellDot"></span></button>` : ''}
       ${S.master && !staff ? html`<a class="btn ghost sm" href="#/master">Master</a>` : ''}
       ${S.user && !staff ? html`<button class="btn ghost sm" data-act="logout">${icon('logout')} Sair</button>` : ''}
