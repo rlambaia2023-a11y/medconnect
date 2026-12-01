@@ -144,6 +144,9 @@ class Room {
     this.local.getTracks().forEach(t => pc.addTrack(t, this.local));
     pc.onicecandidate = e => { if (e.candidate && pc === this.pc) this.send({ t: 'ice', c: e.candidate, sid: this.sid }); };
     pc.ontrack = e => { const v = this.$('vRemote'); if (v.srcObject !== e.streams[0]) { v.srcObject = e.streams[0]; v.play().catch(() => { }); } };
+    // se em 20 s os aparelhos não se ligarem, explica em vez de ficar só "Conectando…"
+    clearTimeout(this.stuckT);
+    this.stuckT = setTimeout(() => { if (pc === this.pc && this.alive && pc.connectionState !== 'connected') this.state('Os dois aparelhos não conseguem se ligar por esta rede (precisa do servidor de retransmissão TURN)' + (this.c?.external_room_url ? '. Use a sala reserva.' : '.')); }, 20000);
     pc.onconnectionstatechange = () => {
       if (pc !== this.pc) return;
       const s = pc.connectionState;
