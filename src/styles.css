@@ -128,13 +128,13 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 
 /* login */
 .authbox{max-width:430px;margin:28px auto} .authbox.wide{max-width:720px} .authbox h1{margin:10px 0 14px}
-.authlogo{height:62px;max-width:100%}
+.authlogo{height:auto;width:min(100%,320px)}
 
 /* apresentação */
 .landing{background:radial-gradient(1200px 500px at 85% -10%,#d3eef4 0,transparent 60%),radial-gradient(900px 400px at -10% 10%,#e3e6f4 0,transparent 55%),var(--bg)}
 .lp-top{display:flex;align-items:center;gap:10px;padding:16px 22px;max-width:1180px;margin:0 auto}
 .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;max-width:1180px;margin:0 auto;padding:40px 22px 30px}
-.hero h1{font-family:"Lexend",var(--font);font-weight:600;font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.05;letter-spacing:-.03em;color:var(--navy);margin:14px 0}
+.hero h1{font-family:"Poppins",var(--font);font-weight:700;font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.05;letter-spacing:-.03em;color:var(--navy);margin:14px 0}
 .hero p{font-size:1.08rem;color:var(--ink-2);max-width:560px}
 .kicker{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--brand-100);padding:6px 12px;border-radius:99px;font-weight:700;font-size:.8rem;color:var(--accent)}
 .mock{background:#fff;border-radius:22px;box-shadow:0 30px 70px rgba(14,14,96,.16);padding:16px;border:1px solid var(--line);transform:rotate(1.5deg)}
@@ -217,3 +217,6 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 .room-msg{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:20px}
 .room .room-msg{min-height:0;height:100%;color:#fff} .room .room-msg .muted{color:#c4d4e4}
 @media (max-width:900px){.rpanel{position:absolute;inset:0 0 0 auto;width:min(92vw,360px);z-index:7;box-shadow:-10px 0 30px rgba(0,0,0,.4)} .rpanel:not(.closed){display:flex} .rchat{left:12px;width:auto}}
+
+.brandlogo{height:42px;width:auto;display:block} .lp-top .brandlogo{height:50px}
+@media (max-width:560px){.brandlogo{height:34px} .lp-top .brandlogo{height:38px}}

@@ -13,7 +13,7 @@ function brandBlock() {
   if (isStaff() && S.clinic) return html`<a class="logo" href="#/painel">${S.clinic.logo_path ? html`<img class="clogo" src="${db.publicUrl(S.clinic.logo_path)}" alt="">` : html`<span class="cmark">${initials(S.clinic.doctor_name)}</span>`}<span class="cname">${S.clinic.name}</span></a>`;
   const pc = S.user && !S.member && S.pclinic;
   if (pc) return html`<a class="logo" href="#/minha-area">${pc.logo_path ? html`<img class="clogo" src="${db.publicUrl(pc.logo_path)}" alt="">` : html`<span class="cmark">${initials(pc.doctor_name)}</span>`}<span class="cname">${pc.name}</span></a>`;
-  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}">${LOGO_MARK()}<span class="word"><b>ConsultaOn</b></span></a>`;
+  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}"><img class="brandlogo" src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo."></a>`;
 }
 function shell(body, nav) {
   const staff = isStaff();

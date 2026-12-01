@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>:root{
   --brand:#00628C; --brand-600:#57164a; --brand-50:#f6eef3; --brand-100:#ecdae5;
   --accent:#0098B4; --accent-50:#e5f6f9; --navy:#0E0E60;
@@ -141,13 +141,13 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 
 /* login */
 .authbox{max-width:430px;margin:28px auto} .authbox.wide{max-width:720px} .authbox h1{margin:10px 0 14px}
-.authlogo{height:62px;max-width:100%}
+.authlogo{height:auto;width:min(100%,320px)}
 
 /* apresentação */
 .landing{background:radial-gradient(1200px 500px at 85% -10%,#d3eef4 0,transparent 60%),radial-gradient(900px 400px at -10% 10%,#e3e6f4 0,transparent 55%),var(--bg)}
 .lp-top{display:flex;align-items:center;gap:10px;padding:16px 22px;max-width:1180px;margin:0 auto}
 .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;max-width:1180px;margin:0 auto;padding:40px 22px 30px}
-.hero h1{font-family:"Lexend",var(--font);font-weight:600;font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.05;letter-spacing:-.03em;color:var(--navy);margin:14px 0}
+.hero h1{font-family:"Poppins",var(--font);font-weight:700;font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.05;letter-spacing:-.03em;color:var(--navy);margin:14px 0}
 .hero p{font-size:1.08rem;color:var(--ink-2);max-width:560px}
 .kicker{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--brand-100);padding:6px 12px;border-radius:99px;font-weight:700;font-size:.8rem;color:var(--accent)}
 .mock{background:#fff;border-radius:22px;box-shadow:0 30px 70px rgba(14,14,96,.16);padding:16px;border:1px solid var(--line);transform:rotate(1.5deg)}
@@ -230,6 +230,9 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 .room-msg{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:20px}
 .room .room-msg{min-height:0;height:100%;color:#fff} .room .room-msg .muted{color:#c4d4e4}
 @media (max-width:900px){.rpanel{position:absolute;inset:0 0 0 auto;width:min(92vw,360px);z-index:7;box-shadow:-10px 0 30px rgba(0,0,0,.4)} .rpanel:not(.closed){display:flex} .rchat{left:12px;width:auto}}
+
+.brandlogo{height:42px;width:auto;display:block} .lp-top .brandlogo{height:50px}
+@media (max-width:560px){.brandlogo{height:34px} .lp-top .brandlogo{height:38px}}
 </style>
 </head>
 <body>
@@ -529,7 +532,7 @@ function brandBlock() {
   if (isStaff() && S.clinic) return html`<a class="logo" href="#/painel">${S.clinic.logo_path ? html`<img class="clogo" src="${db.publicUrl(S.clinic.logo_path)}" alt="">` : html`<span class="cmark">${initials(S.clinic.doctor_name)}</span>`}<span class="cname">${S.clinic.name}</span></a>`;
   const pc = S.user && !S.member && S.pclinic;
   if (pc) return html`<a class="logo" href="#/minha-area">${pc.logo_path ? html`<img class="clogo" src="${db.publicUrl(pc.logo_path)}" alt="">` : html`<span class="cmark">${initials(pc.doctor_name)}</span>`}<span class="cname">${pc.name}</span></a>`;
-  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}">${LOGO_MARK()}<span class="word"><b>ConsultaOn</b></span></a>`;
+  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}"><img class="brandlogo" src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo."></a>`;
 }
 function shell(body, nav) {
   const staff = isStaff();
@@ -587,7 +590,7 @@ route('/', async () => {
     ['bell', 'Avisos em tempo real', 'Novo agendamento, comprovante enviado, paciente na sala de espera, cancelamento: tudo no sino do painel.'],
   ];
   return html`<div class="landing">
-    <header class="lp-top"><a class="logo" href="#/">${LOGO_MARK()}<span class="word"><b>ConsultaOn</b></span></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
+    <header class="lp-top"><a class="logo" href="#/"><img class="brandlogo" src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo."></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
     <section class="hero">
       <div class="hero-t">
         <span class="kicker">${icon('sparkle')} Teleconsulta para médicos autônomos</span>
@@ -618,7 +621,7 @@ route('/', async () => {
 route('/entrar', async (_, q) => {
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
   return html`<div class="authbox card">
-    <div class="center">${raw('<img src="/logo.svg" alt="ConsultaOn" class="authlogo">')}</div>
+    <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
     <h1>Entrar</h1>
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
@@ -637,7 +640,7 @@ onForm('login', async d => { await Auth.login(d.email, d.password); toast('Bem-v
 route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
-    <div class="center">${raw('<img src="/logo.svg" alt="ConsultaOn" class="authlogo">')}</div>
+    <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
     <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe ConsultaOn.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required placeholder="Dra. Ana Lima"></label>

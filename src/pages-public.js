@@ -15,7 +15,7 @@ route('/', async () => {
     ['bell', 'Avisos em tempo real', 'Novo agendamento, comprovante enviado, paciente na sala de espera, cancelamento: tudo no sino do painel.'],
   ];
   return html`<div class="landing">
-    <header class="lp-top"><a class="logo" href="#/">${LOGO_MARK()}<span class="word"><b>ConsultaOn</b></span></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
+    <header class="lp-top"><a class="logo" href="#/"><img class="brandlogo" src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo."></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
     <section class="hero">
       <div class="hero-t">
         <span class="kicker">${icon('sparkle')} Teleconsulta para médicos autônomos</span>
@@ -46,7 +46,7 @@ route('/', async () => {
 route('/entrar', async (_, q) => {
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
   return html`<div class="authbox card">
-    <div class="center">${raw('<img src="/logo.svg" alt="ConsultaOn" class="authlogo">')}</div>
+    <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
     <h1>Entrar</h1>
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
@@ -65,7 +65,7 @@ onForm('login', async d => { await Auth.login(d.email, d.password); toast('Bem-v
 route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
-    <div class="center">${raw('<img src="/logo.svg" alt="ConsultaOn" class="authlogo">')}</div>
+    <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
     <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe ConsultaOn.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required placeholder="Dra. Ana Lima"></label>
