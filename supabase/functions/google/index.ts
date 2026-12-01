@@ -184,10 +184,11 @@ Deno.serve(async (req) => {
       if (!email) throw new Error("O Google não informou o e-mail da conta.");
       if (!j.refresh_token) throw new Error("O Google não liberou o acesso contínuo. Remova o acesso do ConsultaOn em myaccount.google.com/permissions e conecte de novo.");
       const missing = [!granted.includes("calendar.events") && "Agenda", !granted.includes("gmail.send") && "Gmail"].filter(Boolean);
-      const old = (await admin.from("google_links").select("refresh_token").eq("clinic_id", st.c).maybeSingle()).data;
+      const old = (await admin.from("google_links").select("refresh_token,google_email").eq("clinic_id", st.c).maybeSingle()).data;
       const { error } = await admin.from("google_links").upsert({ clinic_id: st.c, google_email: email.toLowerCase(), refresh_token: j.refresh_token, connected_by: st.u, connected_at: new Date().toISOString(), last_error: missing.length ? `Permissão não concedida: ${missing.join(" e ")}. Conecte de novo e marque todas as caixas.` : null });
       if (error) throw new Error(error.message);
-      if (old?.refresh_token && old.refresh_token !== j.refresh_token) fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(old.refresh_token), { method: "POST" }).catch(() => { });
+      // só revoga o token antigo se for OUTRA conta Google: revogar um token da mesma conta derruba a autorização inteira (inclusive o token novo)
+      if (old?.refresh_token && old.refresh_token !== j.refresh_token && old.google_email !== email.toLowerCase()) fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(old.refresh_token), { method: "POST" }).catch(() => { });
       await admin.from("clinics").update({ google_email_hint: email.toLowerCase() }).eq("id", st.c);
       return back("ok=1");
     } catch (e) { return back("erro=" + encodeURIComponent((e as Error).message)); }
