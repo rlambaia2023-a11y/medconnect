@@ -220,3 +220,5 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 
 .brandlogo{height:42px;width:auto;display:block} .lp-top .brandlogo{height:50px}
 @media (max-width:560px){.brandlogo{height:34px} .lp-top .brandlogo{height:38px}}
+.access{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px} .acc-col{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:4px} .acc-col+.acc-col{border-left:1px solid var(--line);padding-left:16px}
+@media (max-width:560px){.access{grid-template-columns:1fr} .acc-col+.acc-col{border-left:0;border-top:1px solid var(--line);padding:12px 4px 0} .hide-xs{display:none!important}}

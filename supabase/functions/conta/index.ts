@@ -1,4 +1,4 @@
-// ConsultaOn — contas: cadastro de médico e paciente (conta já nasce confirmada) e troca de senha pela equipe/master.
+// ConsultaOn — contas: cadastro de médico e paciente (conta já nasce confirmada), cadastro de paciente pela equipe e troca de senha.
 import { createClient } from "npm:@supabase/supabase-js@2";
 const URL = Deno.env.get("SUPABASE_URL")!, SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(URL, SR, { auth: { persistSession: false } });
@@ -76,6 +76,33 @@ Deno.serve(async (req) => {
       const { error } = await admin.auth.admin.updateUserById(target, { password: pw });
       if (error) throw new Error(error.message);
       return out({ ok: true });
+    }
+    if (b.action === "criar_paciente") {
+      const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      const { data: me } = await admin.auth.getUser(jwt);
+      if (!me?.user) return fail("Entre na sua conta.", 401);
+      const clinicId = String(b.clinic_id || "");
+      const staff = (await admin.from("clinic_members").select("user_id").eq("clinic_id", clinicId).eq("user_id", me.user.id).maybeSingle()).data;
+      const isMaster = !!(await admin.from("platform_admins").select("email").eq("email", (me.user.email || "").toLowerCase()).maybeSingle()).data;
+      if (!staff && !isMaster) return fail("Sem permissão.", 403);
+      const name = String(b.name || "").trim(), cpf = String(b.cpf || "").replace(/\D/g, ""), phone = String(b.phone || "").replace(/\D/g, "");
+      if (name.length < 5 || !name.includes(" ")) return fail("Informe o nome completo.");
+      if (cpf.length !== 11) return fail("CPF inválido.");
+      if (!b.birth_date) return fail("Informe a data de nascimento.");
+      if (phone.length < 10) return fail("Informe o celular com DDD.");
+      if (!emailOk(email)) return fail("E-mail inválido.");
+      const dupe = (await admin.from("patients").select("id").eq("clinic_id", clinicId).eq("cpf", cpf).maybeSingle()).data;
+      if (dupe) return fail("Já existe um paciente com esse CPF neste consultório.");
+      let userId: string | null = (await admin.rpc("user_id_by_email", { p_email: email })).data || null;
+      let created = false, linked = false;
+      if (userId) {
+        linked = true;
+        const already = (await admin.from("patients").select("id").eq("clinic_id", clinicId).eq("user_id", userId).maybeSingle()).data;
+        if (already) return fail("Esse e-mail já é de um paciente deste consultório.");
+      } else if (b.password) { userId = (await createUser(email, String(b.password), name)).id; created = true; }
+      const { data: p, error } = await admin.from("patients").insert({ clinic_id: clinicId, user_id: userId, name, cpf, birth_date: b.birth_date, phone, email }).select("id").single();
+      if (error) { if (created && userId) await admin.auth.admin.deleteUser(userId); throw new Error(error.message); }
+      return out({ ok: true, patient_id: p.id, created, linked });
     }
     return fail("Ação inválida.");
   } catch (e) { return fail((e as Error).message || "Erro inesperado."); }

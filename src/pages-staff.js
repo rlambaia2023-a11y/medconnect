@@ -183,7 +183,7 @@ act('docDel', async el => { if (!await confirmBox('Excluir este documento? O pac
 route('/pacientes', async (_, q) => {
   const busca = (q.get('q') || '').trim();
   const list = await db.list('patients', { eq: { clinic_id: S.clinic.id }, order: 'name', ...(busca ? { or: `(name.ilike.*${busca.replace(/[,()*]/g, '')}*,phone.ilike.*${onlyDigits(busca) || 'x'}*,cpf.ilike.*${onlyDigits(busca) || 'x'}*)` } : {}), limit: 300 });
-  return html`<div class="pagehead"><h1>Pacientes</h1></div>
+  return html`<div class="pagehead"><h1>Pacientes</h1><button class="btn primary" data-act="patNew">${icon('plus')} Novo paciente</button></div>
     <div class="card"><form class="row" onsubmit="event.preventDefault();location.hash='#/pacientes?q='+encodeURIComponent(this.q.value)"><input class="in grow" name="q" placeholder="Buscar por nome, CPF ou telefone" value="${busca}"><button class="btn">${icon('search')}</button></form>
     ${list.length ? html`<div class="list">${list.map(p => html`<a class="li" href="#/paciente/${p.id}"><span class="av">${initials(p.name)}</span><span class="grow"><span class="t">${p.name}</span><span class="tiny muted">${fPhone(p.phone)}${p.user_id ? ' · tem acesso à área do paciente' : ''}</span></span>${icon('chev')}</a>`)}</div>` : html`<div class="empty">${icon('users')}<div>${busca ? 'Nenhum paciente encontrado.' : 'Os pacientes aparecem aqui assim que agendarem pela sua página.'}</div></div>`}</div>`;
 }, { need: 'staff' });
@@ -196,6 +196,24 @@ route('/paciente/:id', async ({ id }) => {
     <div class="card"><h2>Consultas (${appts.length})</h2>${appts.length ? html`<div class="list">${appts.map(a => html`<a class="li" href="#/consulta/${a.id}"><span class="grow"><span class="t">${a.type_name || 'Consulta'}</span><span class="tiny muted">${fDT(a.starts_at)} · ${BRL(a.fee)}</span></span>${stPill(a)}</a>`)}</div>` : html`<p class="muted small">Nenhuma consulta.</p>`}</div>
     <div class="card"><div class="row between"><h2>Documentos e exames</h2><button class="btn sm primary" data-act="docSend" data-pid="${p.id}">${icon('up')} Enviar documento</button></div>${docs.length ? html`<div class="list">${docs.map(docRow)}</div>` : html`<p class="muted small">Nada por aqui ainda.</p>`}</div>`;
 }, { need: 'staff', nav: 'pacientes' });
+act('patNew', () => modal('Cadastrar novo paciente', String(html`<form data-form="patNewSave" class="stack">
+  <label class="fl">Nome completo<input class="in" name="name" required></label>
+  <div class="grid g2 collapse"><label class="fl">CPF<input class="in" name="cpf" required inputmode="numeric"></label><label class="fl">Data de nascimento<input class="in" type="date" name="birth" required></label>
+  <label class="fl">Celular com WhatsApp<input class="in" name="phone" required inputmode="tel"></label><label class="fl">E-mail<input class="in" type="email" name="email" required></label></div>
+  <label class="chk"><input type="checkbox" name="access" checked onchange="this.form.querySelector('#npw').classList.toggle('hidden',!this.checked)"> Criar acesso à área do paciente (para ele ver consultas, pagar e receber documentos)</label>
+  <label class="fl" id="npw">Senha inicial (mín. 8)<input class="in" name="password" value="${'Co' + Math.random().toString(36).slice(2, 8) + '!'}"></label>
+  <div class="formerr hidden"></div><button class="btn primary block">Cadastrar paciente</button></form>`)));
+onForm('patNewSave', async d => {
+  if (!cpfValid(d.cpf)) throw new Error('CPF inválido.');
+  if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.');
+  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: S.clinic.id, name: d.name, cpf: d.cpf, birth_date: d.birth, phone: d.phone, email: d.email, password: d.access ? d.password : null });
+  closeModal();
+  if (d.access && r.created) {
+    modal('Paciente cadastrado', String(html`<p><b>${d.name}</b> já pode entrar na área do paciente.</p><p>E-mail: <code>${d.email}</code><br>Senha: <code>${d.password}</code></p>
+      <a class="btn primary block" target="_blank" rel="noopener" href="${waLink(d.phone, `Olá, ${d.name.split(' ')[0]}! Seu cadastro no consultório ${S.clinic.name} está pronto.\nAcesse: ${siteUrl('/m/' + S.clinic.slug + '/entrar')}\nE-mail: ${d.email}\nSenha: ${d.password}`)}">${icon('wa')} Enviar acesso pelo WhatsApp</a>
+      <a class="btn block" href="#/paciente/${r.patient_id}" data-act="closeModal">Abrir ficha</a>`));
+  } else { toast(r.linked ? 'Paciente cadastrado e ligado à conta que ele já tinha no ConsultaOn.' : 'Paciente cadastrado.', 'ok'); go('#/paciente/' + r.patient_id); }
+});
 act('patEdit', async el => {
   const p = await db.one('patients', { eq: { id: el.dataset.id } });
   modal('Editar paciente', String(html`<form data-form="patSave" class="stack"><input type="hidden" name="id" value="${p.id}">

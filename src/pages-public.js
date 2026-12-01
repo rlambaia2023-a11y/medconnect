@@ -15,7 +15,7 @@ route('/', async () => {
     ['bell', 'Avisos em tempo real', 'Novo agendamento, comprovante enviado, paciente na sala de espera, cancelamento: tudo no sino do painel.'],
   ];
   return html`<div class="landing">
-    <header class="lp-top"><a class="logo" href="#/"><img class="brandlogo" src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo."></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
+    <header class="lp-top"><a class="logo" href="#/"><img class="brandlogo" src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo."></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn ghost sm hide-xs" href="#/entrar?paciente=1">Sou paciente</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
     <section class="hero">
       <div class="hero-t">
         <span class="kicker">${icon('sparkle')} Teleconsulta para médicos autônomos</span>
@@ -45,6 +45,7 @@ route('/', async () => {
 /* ---------- entrar ---------- */
 route('/entrar', async (_, q) => {
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
+  if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
   return html`<div class="authbox card">
     <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
     <h1>Entrar</h1>
@@ -56,6 +57,11 @@ route('/entrar', async (_, q) => {
       <button class="btn primary block">Entrar</button>
     </form>
     <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Médico: fale com o suporte ConsultaOn.</p>
+    <hr>
+    <h2>Sou paciente novo</h2>
+    <p class="small muted">O cadastro é feito pela página do seu médico. Cole aqui o link que ele enviou (ou só o final dele):</p>
+    <form data-form="findClinic" class="row"><input class="in grow" name="slug" required placeholder="ex.: …/#/m/dra-ana ou dra-ana"><button class="btn primary">Continuar</button></form>
+    <hr>
     <p class="small">É médico e ainda não tem conta? <a href="#/criar-conta">Crie seu consultório</a>.</p>
   </div>`;
 });
@@ -103,7 +109,7 @@ async function pubClinic(slug) {
 function pubFrame(c, body) {
   return html`<div class="pub">
     <header class="pub-top"><a class="logo" href="#/m/${c.slug}">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark">${initials(c.doctor_name)}</span>`}<span class="cname">${c.name}</span></a><span class="sp"></span>
-      ${S.user ? html`<a class="btn ghost sm" href="#/minha-area">Minha área</a><button class="btn ghost sm" data-act="logout">Sair</button>` : html`<a class="btn ghost sm" href="#/m/${c.slug}/entrar">Entrar</a>`}</header>
+      ${S.user ? html`<a class="btn ghost sm" href="#/minha-area">Minha área</a><button class="btn ghost sm" data-act="logout">Sair</button>` : html`<a class="btn ghost sm" href="#/m/${c.slug}/entrar">Entrar</a><a class="btn primary sm" href="#/m/${c.slug}/cadastro">Cadastrar</a>`}</header>
     <main class="pub-main">${body}</main>
     <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} ConsultaOn</a></footer>
   </div>`;
@@ -122,7 +128,8 @@ route('/m/:slug', async ({ slug }, q) => {
         ${c.bio ? html`<p class="bio">${c.bio}</p>` : ''}
         <div class="row small">${c.whatsapp ? html`<a href="${waLink(c.whatsapp, 'Olá! Vim pela página de agendamento online.')}" target="_blank" rel="noopener">${icon('wa')} WhatsApp</a>` : ''}${c.instagram ? html`<a href="https://instagram.com/${c.instagram.replace(/^@/, '')}" target="_blank" rel="noopener">@${c.instagram.replace(/^@/, '')}</a>` : ''}<span class="pill accent">${icon('video')} Atendimento online</span></div></div></section>`;
   if (!c.open) return pubFrame(c, html`${header}<div class="card center"><h2>Agenda online temporariamente indisponível</h2><p class="muted">Fale com o consultório${c.whatsapp ? ' pelo WhatsApp' : ''} para marcar sua consulta.</p></div>`);
-  if (!type) return pubFrame(c, html`${header}<h2 class="sect">Escolha a consulta</h2>
+  const access = S.user ? '' : html`<div class="card access"><div class="acc-col"><b>Já é paciente?</b><span class="small muted">Veja suas consultas, pagamentos e documentos.</span><a class="btn" href="#/m/${c.slug}/entrar">${icon('user')} Entrar</a></div><div class="acc-col"><b>Primeira vez aqui?</b><span class="small muted">Faça seu cadastro em 1 minuto e já agende.</span><a class="btn primary" href="#/m/${c.slug}/cadastro">${icon('plus')} Cadastrar novo paciente</a></div></div>`;
+  if (!type) return pubFrame(c, html`${header}${access}<h2 class="sect">Escolha a consulta</h2>
     <div class="grid g2 collapse">${types.map(t => html`<a class="card tcard" href="#/m/${c.slug}?t=${t.id}"><div class="row between"><h3>${t.name}</h3><b class="price">${Number(t.price) ? BRL(t.price) : 'Sem custo'}</b></div>${t.description ? html`<p class="small muted">${t.description}</p>` : ''}<div class="row small muted">${icon('clock')} ${t.duration_min} min · ${icon('video')} por vídeo</div><span class="btn primary sm">Ver horários ${icon('chev')}</span></a>`)}</div>
     ${!types.length ? html`<div class="card muted">Nenhum tipo de consulta disponível no momento.</div>` : ''}`);
 
@@ -191,6 +198,49 @@ onForm('pubBook', async d => {
   go('#/minha-area?nova=' + r.appointment_id);
 });
 
+onForm('findClinic', async d => {
+  const slug = String(d.slug).trim().toLowerCase().replace(/.*#\/m\//, '').replace(/[/?#].*$/, '').replace(/[^a-z0-9-]/g, '');
+  const c = slug && await pubClinic(slug);
+  if (!c) throw new Error('Não encontramos esse consultório. Confira o link com o seu médico.');
+  go('#/m/' + c.slug + '/cadastro');
+});
+
+route('/m/:slug/cadastro', async ({ slug }, q) => {
+  const c = await pubClinic(slug); if (!c) { go('#/entrar'); return ''; }
+  applyBrand(c);
+  if (S.user && S.patients.some(p => p.clinic_id === c.id)) { go(q.get('volta') || '#/minha-area'); return ''; }
+  const logged = !!S.user && !S.member;
+  return pubFrame(c, html`<div class="authbox card wide"><h1>Cadastro de novo paciente</h1><p class="small muted">${c.name}${c.council ? ' · ' + c.council : ''}. Todos os campos são obrigatórios.</p>
+    ${S.member ? html`<div class="warnbox card small">Você está logado como equipe de um consultório. Saia para cadastrar um paciente por aqui, ou use “Pacientes → Novo paciente” no seu painel.</div>` : html`
+    <form data-form="patSignup" class="grid g2 collapse"><input type="hidden" name="slug" value="${c.slug}"><input type="hidden" name="volta" value="${q.get('volta') || ''}">
+      <label class="fl span2">Nome completo<input class="in" name="name" required autocomplete="name" value="${logged ? (S.user.user_metadata?.name || '') : ''}"></label>
+      <label class="fl">CPF<input class="in" name="cpf" required inputmode="numeric" placeholder="000.000.000-00"></label>
+      <label class="fl">Data de nascimento<input class="in" name="birth" type="date" required></label>
+      <label class="fl">Celular com WhatsApp<input class="in" name="phone" required inputmode="tel" placeholder="(75) 99999-9999"></label>
+      ${logged ? html`<label class="fl">E-mail de acesso<input class="in" value="${S.user.email}" readonly></label>` : html`
+      <label class="fl">E-mail<input class="in" name="email" type="email" required autocomplete="email"></label>
+      <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>`}
+      <label class="chk span2"><input type="checkbox" name="lgpd" required> Autorizo o uso dos meus dados pelo consultório para o meu atendimento, conforme a LGPD (Lei 13.709/2018).</label>
+      <div class="formerr hidden span2"></div>
+      <button class="btn primary lg span2">Criar meu cadastro</button>
+    </form>`}
+    <p class="small center">Já tem cadastro? <a href="#/m/${c.slug}/entrar">Entrar</a></p></div>`);
+}, { shell: false });
+onForm('patSignup', async d => {
+  if (!cpfValid(d.cpf)) throw new Error('CPF inválido. Confira os números.');
+  if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.');
+  if (!S.user) {
+    if (d.password !== d.password2) throw new Error('As senhas não conferem.');
+    await db.fn('conta', { action: 'signup_paciente', name: d.name, email: d.email, password: d.password });
+    await Auth.login(d.email, d.password);
+  }
+  await db.rpc('save_my_patient', { p_slug: d.slug, p_name: d.name, p_cpf: d.cpf, p_birth: d.birth, p_phone: d.phone });
+  await loadSession(true);
+  toast('Cadastro feito! Agora é só escolher o horário.', 'ok');
+  go(d.volta || '#/m/' + d.slug);
+});
+
 route('/m/:slug/entrar', async ({ slug }) => {
   const c = await pubClinic(slug); if (!c) { go('#/entrar'); return ''; }
   applyBrand(c);
@@ -201,5 +251,5 @@ route('/m/:slug/entrar', async ({ slug }) => {
       <label class="fl">Senha<input class="in" name="password" type="password" required></label>
       <div class="formerr hidden"></div><button class="btn primary block">Entrar</button></form>
     <p class="small muted">Esqueceu a senha? Fale com o consultório${c.whatsapp ? html` pelo <a href="${waLink(c.whatsapp, 'Olá! Esqueci a senha da área do paciente.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}.</p>
-    <p class="small">Ainda não tem conta? <a href="#/m/${c.slug}">Agende sua primeira consulta</a>.</p></div>`);
+    <a class="btn block" href="#/m/${c.slug}/cadastro">${icon('plus')} Sou paciente novo: quero me cadastrar</a></div>`);
 }, { shell: false });
