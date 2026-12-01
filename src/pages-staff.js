@@ -1,4 +1,4 @@
-/* ===== MedConecta · painel do médico ===== */
+/* ===== ConsultaOn · painel do médico ===== */
 const pmap = async ids => { ids = [...new Set(ids.filter(Boolean))]; if (!ids.length) return {}; const l = await db.list('patients', { in: { id: ids } }); return Object.fromEntries(l.map(p => [p.id, p])); };
 const pageLink = () => siteUrl('/m/' + S.clinic.slug);
 

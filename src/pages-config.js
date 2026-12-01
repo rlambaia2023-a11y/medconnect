@@ -1,6 +1,6 @@
-/* ===== MedConecta · configurações do consultório e painel master ===== */
+/* ===== ConsultaOn · configurações do consultório e painel master ===== */
 async function refreshClinic() { S.clinic = await db.one('clinics', { eq: { id: S.clinic.id } }); applyBrand(S.clinic); Object.keys(PUB).forEach(k => delete PUB[k]); }
-const PRESETS = [['#6A1B55', '#C2457A', 'MedConecta'], ['#0B57B3', '#14A3C7', 'Azul'], ['#0F766E', '#22C55E', 'Verde'], ['#1F2937', '#D4A017', 'Grafite e dourado'], ['#7C3AED', '#EC4899', 'Violeta'], ['#B45309', '#F59E0B', 'Terracota'], ['#9D174D', '#F472B6', 'Rosa']];
+const PRESETS = [['#00628C', '#0098B4', 'ConsultaOn'], ['#0E0E60', '#0098B4', 'Azul-marinho'], ['#0B57B3', '#14A3C7', 'Azul'], ['#0F766E', '#22C55E', 'Verde'], ['#1F2937', '#D4A017', 'Grafite e dourado'], ['#7C3AED', '#EC4899', 'Violeta'], ['#B45309', '#F59E0B', 'Terracota'], ['#9D174D', '#F472B6', 'Rosa']];
 
 /* ---------- marca e página ---------- */
 route('/meu-consultorio', async () => {
@@ -96,7 +96,7 @@ route('/pagamentos', async () => {
       <label class="chk"><input type="checkbox" name="auto_cancel" ${c.auto_cancel ? 'checked' : ''}> Cancelar automaticamente quando o paciente não anexar os comprovantes até o prazo</label>
       <div class="termo"><b>Como o paciente vê:</b><ul>${payRules(c, 300).map(r => html`<li>${r.replace(/R\$\s?300,00/g, 'valor da consulta')}</li>`)}</ul>${c.pay_mode === 'nenhum' ? html`<p>Sem cobrança antecipada: a consulta já nasce confirmada.</p>` : ''}</div>
       <div class="formerr hidden"></div><button class="btn primary">Salvar regras</button></form></div>
-    <div class="card"><h2>Sala de vídeo reserva (opcional)</h2><p class="small muted">A consulta acontece na sala de vídeo do MedConecta. Se quiser, cadastre um link fixo seu (Google Meet, Zoom) como plano B: ele aparece na sala para você e o paciente.</p>
+    <div class="card"><h2>Sala de vídeo reserva (opcional)</h2><p class="small muted">A consulta acontece na sala de vídeo do ConsultaOn. Se quiser, cadastre um link fixo seu (Google Meet, Zoom) como plano B: ele aparece na sala para você e o paciente.</p>
       <form data-form="saveExt" class="row"><input class="in grow" name="external_room_url" type="url" value="${c.external_room_url || ''}" placeholder="https://meet.google.com/abc-defg-hij"><button class="btn">Salvar</button></form></div>`;
 }, { need: 'staff' });
 onForm('savePay', async d => {
@@ -114,8 +114,8 @@ route('/plano', async () => {
     <div class="card"><div class="row between"><h2>${c.plan_status === 'ativo' ? 'Plano ativo' : c.plan_status === 'teste' ? 'Período de teste' : 'Plano suspenso'}</h2><span class="pill ${open ? 'ok' : 'bad'}">${open ? 'página no ar' : 'página fora do ar'}</span></div>
       ${c.plan_status === 'teste' ? html`<p>${days > 0 ? html`Faltam <b>${days} dia(s)</b> do seu teste grátis (até ${fDate(c.trial_until)}).` : 'Seu período de teste terminou.'}</p>` : ''}
       ${c.plan_status === 'ativo' && c.paid_until ? html`<p>Pago até <b>${fDate(c.paid_until)}</b>.</p>` : ''}
-      <p class="small muted">Para contratar, renovar ou tirar dúvidas, fale com a equipe MedConecta.</p>
-      <a class="btn primary" target="_blank" rel="noopener" href="mailto:mh.cuidarsaude@gmail.com?subject=${encodeURIComponent('MedConecta - plano do consultório ' + c.name)}">${icon('send')} Falar com o MedConecta</a></div>`;
+      <p class="small muted">Para contratar, renovar ou tirar dúvidas, fale com a equipe ConsultaOn.</p>
+      <a class="btn primary" target="_blank" rel="noopener" href="mailto:mh.cuidarsaude@gmail.com?subject=${encodeURIComponent('ConsultaOn - plano do consultório ' + c.name)}">${icon('send')} Falar com o ConsultaOn</a></div>`;
 }, { need: 'staff' });
 
 /* ---------- painel master ---------- */
@@ -123,7 +123,7 @@ route('/master', async (_, q) => {
   const [clinics, counts] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.list('appointments', { select: 'clinic_id,status' })]);
   const n = id => counts.filter(a => a.clinic_id === id).length, done = id => counts.filter(a => a.clinic_id === id && a.status === 'finalizada').length;
   const f = q.get('f') || 'todos', shown = clinics.filter(c => f === 'todos' || (f === 'fora' ? !clinicOpen(c) : c.plan_status === f));
-  return html`<div class="pagehead"><h1>Painel master · MedConecta</h1></div>
+  return html`<div class="pagehead"><h1>Painel master · ConsultaOn</h1></div>
     <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="l">Consultórios</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Ativos (pagantes)</div><div class="v">${clinics.filter(c => c.plan_status === 'ativo').length}</div></div><div class="card kpi"><div class="l">Em teste</div><div class="v">${clinics.filter(c => c.plan_status === 'teste' && clinicOpen(c)).length}</div></div><div class="card kpi"><div class="l">Fora do ar</div><div class="v">${clinics.filter(c => !clinicOpen(c)).length}</div></div></div>
     <div class="card"><div class="seg">${[['todos', 'Todos'], ['ativo', 'Ativos'], ['teste', 'Em teste'], ['suspenso', 'Suspensos'], ['fora', 'Fora do ar']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
       ${shown.length ? html`<div class="list">${shown.map(c => html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>

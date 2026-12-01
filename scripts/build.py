@@ -12,7 +12,7 @@ icons = src / 'icons'
 svg = {'icon.svg': (icons / 'icon.svg').read_text(), 'logo.svg': (root / 'brand' / 'logo.svg').read_text()}
 pngs = {f.name: base64.b64encode(f.read_bytes()).decode() for f in sorted(icons.glob('*.png'))}
 sw = (src / 'sw.js').read_text().replace('__VER__', hashlib.sha1(out.encode()).hexdigest()[:10])
-server = r'''// MedConecta – servidor (Railway / Bun). Gerado por scripts/build.py — edite src/ e rode o build.
+server = r'''// ConsultaOn – servidor (Railway / Bun). Gerado por scripts/build.py — edite src/ e rode o build.
 const HTML = __HTML__;
 const SVG = __SVG__;
 const PNGS = Object.fromEntries(Object.entries(__PNGS__).map(([k, v]) => [k, Uint8Array.from(atob(v), c => c.charCodeAt(0))]));
@@ -35,7 +35,7 @@ const csp = [
   "form-action 'self'",
 ].join("; ");
 const sec = { "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), geolocation=()" };
-const manifest = JSON.stringify({ name: "MedConecta", short_name: "MedConecta", description: "Conecte seu consultório ao mundo.", start_url: "/", display: "standalone", background_color: "#faf7fa", theme_color: "#6A1B55", lang: "pt-BR", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }, { src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] });
+const manifest = JSON.stringify({ name: "ConsultaOn", short_name: "ConsultaOn", description: "Conecte seu consultório ao mundo.", start_url: "/", display: "standalone", background_color: "#f6f9fb", theme_color: "#00628C", lang: "pt-BR", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }, { src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] });
 
 // salas de vídeo: só repassa a sinalização WebRTC entre os 2 participantes (médico e paciente) da mesma consulta
 const rooms = new Map();
@@ -93,7 +93,7 @@ Bun.serve({
     },
   },
 });
-console.log("MedConecta no ar");
+console.log("ConsultaOn no ar");
 '''
 server = server.replace('__HTML__', json.dumps(out, ensure_ascii=False)).replace('__SVG__', json.dumps(svg)).replace('__PNGS__', json.dumps(pngs)).replace('__SW__', json.dumps(sw))
 (dist / 'index.tsx').write_text(server)

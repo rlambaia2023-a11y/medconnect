@@ -1,18 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96">
-  <g transform="translate(8 16)"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8E2A6E"/><stop offset="1" stop-color="#4E1240"/></linearGradient></defs>
-  <rect width="64" height="64" rx="15" fill="url(#g)"/>
-  <g transform="translate(3 2)">
-  <g fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M14 10v11a8 8 0 0 0 16 0V10"/>
-    <path d="M22 29v5c0 8.5 5.5 13 13.5 13"/>
-  </g>
-  <g stroke="#F4A7C4" stroke-width="1.8" stroke-linecap="round">
-    <path d="M40 47 50 35M40 47 53 53M40 47 33 57M50 35 53 53"/>
-  </g>
-  <circle cx="14" cy="10" r="2.6" fill="#fff"/><circle cx="30" cy="10" r="2.6" fill="#fff"/>
-  <circle cx="40" cy="47" r="6.2" fill="#fff"/><circle cx="40" cy="47" r="2.6" fill="#C2457A"/>
-  <circle cx="50" cy="35" r="3" fill="#F4A7C4"/><circle cx="53" cy="53" r="2.6" fill="#F4A7C4"/><circle cx="33" cy="57" r="2.3" fill="#F4A7C4"/>
-  </g></g>
-  <text x="86" y="56" font-family="'Plus Jakarta Sans','Poppins','Segoe UI',Arial,sans-serif" font-size="38" font-weight="800" letter-spacing="-0.5"><tspan fill="#5A1749">Med</tspan><tspan fill="#C2457A">Conecta</tspan></text>
-  <text x="88" y="78" font-family="'Plus Jakarta Sans','Poppins','Segoe UI',Arial,sans-serif" font-size="13.5" font-weight="600" fill="#8A6A7C" letter-spacing="0.3">Conecte seu consultório ao mundo.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 110">
+  <g transform="translate(4 8) scale(0.205) translate(-170 -470)">
+  <path d="M542 566 V553 A54 54 0 0 0 488 499 H258 A54 54 0 0 0 204 553 V750 A54 54 0 0 0 258 804 H488 A54 54 0 0 0 542 750 V738" fill="none" stroke="#0098B4" stroke-width="42"/>
+  <path stroke="#fff" stroke-width="16" stroke-linejoin="round" paint-order="stroke" d="M520 624 L614 558 Q642 541 642 573 V732 Q642 764 614 747 L520 682 Z" fill="#0098B4"/>
+  <circle cx="387" cy="652" r="113" fill="#fff" stroke="#00628C" stroke-width="42"/>
+  <rect x="365" y="577" width="44" height="152" rx="10" fill="#0E0E60"/>
+  <rect x="311" y="631" width="152" height="44" rx="10" fill="#0E0E60"/>
+</g>
+  <text x="118" y="64" font-family="'Lexend','Plus Jakarta Sans','Poppins','Segoe UI',Arial,sans-serif" font-size="52" font-weight="600" fill="#0E0E60" letter-spacing="-0.5">ConsultaOn</text>
+  <text x="121" y="92" font-family="'Plus Jakarta Sans','Poppins','Segoe UI',Arial,sans-serif" font-size="16" font-weight="600" fill="#00628C" letter-spacing="0.3">Conecte seu consultório ao mundo.</text>
 </svg>

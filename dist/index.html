@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MedConecta · Conecte seu consultório ao mundo</title>
+<title>ConsultaOn · Conecte seu consultório ao mundo</title>
 <meta name="description" content="Consultório online completo para médicos: agendamento com a sua marca, pagamento antecipado, sala de espera e teleconsulta por vídeo.">
-<meta name="theme-color" content="#6A1B55">
+<meta name="theme-color" content="#00628C">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>:root{
-  --brand:#6A1B55; --brand-600:#57164a; --brand-50:#f6eef3; --brand-100:#ecdae5;
-  --accent:#C2457A; --accent-50:#f9ecf1;
-  --ink:#1d1424; --ink-2:#4d4255; --ink-3:#86798d;
-  --line:#ebe4ec; --bg:#faf7fa; --card:#fff;
+  --brand:#00628C; --brand-600:#57164a; --brand-50:#f6eef3; --brand-100:#ecdae5;
+  --accent:#0098B4; --accent-50:#e5f6f9; --navy:#0E0E60;
+  --ink:#141a33; --ink-2:#44506a; --ink-3:#7b879c;
+  --line:#ebe4ec; --bg:#f6f9fb; --card:#fff;
   --ok:#14804a; --ok-50:#e6f4ec; --warn:#a96200; --warn-50:#fdf3e1; --bad:#c42b2b; --bad-50:#fcebeb;
-  --r:14px; --shadow:0 1px 2px rgba(40,10,40,.05),0 2px 8px rgba(40,10,40,.05);
+  --r:14px; --shadow:0 1px 2px rgba(10,30,60,.05),0 2px 8px rgba(10,30,60,.05);
   --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 *{box-sizing:border-box}
@@ -39,8 +39,8 @@ p{margin:.5em 0}
 /* topo e menu */
 .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;height:60px;padding:0 16px;background:#fff;border-bottom:1px solid var(--line)}
 .logo{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;min-width:0}
-.logo .mk{width:34px;height:34px;border-radius:10px}
-.logo .word{font-size:1.18rem;letter-spacing:-.02em} .logo .word b{color:#5A1749;font-weight:800} .logo .word i{font-style:normal;color:#C2457A;font-weight:800}
+.logo .mk{width:40px;height:40px}
+.logo .word{font-size:1.18rem;letter-spacing:-.02em} .logo .word b{color:var(--navy);font-family:"Lexend",var(--font);font-weight:600;letter-spacing:-.01em}
 .clogo{height:38px;max-width:150px;object-fit:contain}
 .cname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
 .cmark{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--brand);color:#fff;font-weight:800;font-size:.85rem;flex:none}
@@ -66,7 +66,7 @@ main{flex:1;min-width:0;padding:22px 22px 50px;max-width:1160px}
 @media (max-width:900px){
   .side{position:fixed;left:0;top:60px;z-index:40;transform:translateX(-103%);transition:transform .2s;box-shadow:8px 0 30px rgba(0,0,0,.12)}
   body.menu-open .side{transform:none}
-  body.menu-open .scrim{display:block;position:fixed;inset:60px 0 0 0;background:rgba(20,5,20,.35);z-index:35}
+  body.menu-open .scrim{display:block;position:fixed;inset:60px 0 0 0;background:rgba(6,20,43,.35);z-index:35}
   main{padding:16px 14px 80px} .hide-m{display:none!important}
 }
 @media (min-width:901px){.only-m{display:none!important}}
@@ -95,7 +95,7 @@ code{background:var(--brand-50);padding:2px 6px;border-radius:6px;font-weight:70
 .li{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);color:inherit;flex-wrap:wrap}
 .li:last-child{border-bottom:0} a.li:hover{background:var(--brand-50);border-radius:10px}
 .li .t{display:block;font-weight:700;color:var(--ink)} .li .tiny{display:block}
-.li.unread{background:var(--accent-50);border-radius:10px} .li.blk{background:#f4f1f5;border-radius:10px;padding:6px 10px}
+.li.unread{background:var(--accent-50);border-radius:10px} .li.blk{background:#eef3f6;border-radius:10px;padding:6px 10px}
 .list.tight .li{padding:6px 0}
 .tm{width:48px;color:var(--brand)}
 .av{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--brand-50);color:var(--brand);font-weight:800;font-size:.8rem;flex:none}
@@ -121,22 +121,22 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 .slugin{display:flex;align-items:center;gap:4px} .slugin span{white-space:nowrap;color:var(--ink-3)}
 
 /* etiquetas */
-.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.74rem;font-weight:700;background:#f1edf2;color:var(--ink-2);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.74rem;font-weight:700;background:#edf2f6;color:var(--ink-2);white-space:nowrap}
 .pill .icon{width:14px;height:14px}
 .pill.ok{background:var(--ok-50);color:var(--ok)} .pill.warn{background:var(--warn-50);color:var(--warn)} .pill.bad{background:var(--bad-50);color:var(--bad)} .pill.accent{background:var(--accent-50);color:var(--accent)} .pill.gray{background:#efeff1;color:#666}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:99px;background:var(--brand-50);color:var(--brand);font-weight:700;font-size:.85rem}
 .chip .x{border:0;background:#fff;color:var(--brand);width:20px;height:20px;border-radius:50%;cursor:pointer;line-height:1}
-.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px} .seg a{padding:6px 12px;border-radius:99px;background:#f3eff4;color:var(--ink-2);font-size:.82rem;font-weight:700} .seg a.on{background:var(--brand);color:#fff}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px} .seg a{padding:6px 12px;border-radius:99px;background:#edf3f6;color:var(--ink-2);font-size:.82rem;font-weight:700} .seg a.on{background:var(--brand);color:#fff}
 
 /* modal e aviso */
-.modal-wrap{position:fixed;inset:0;z-index:80;background:rgba(25,8,25,.45);display:grid;place-items:center;padding:16px;animation:fd .15s}
+.modal-wrap{position:fixed;inset:0;z-index:80;background:rgba(6,20,43,.45);display:grid;place-items:center;padding:16px;animation:fd .15s}
 @keyframes fd{from{opacity:0}}
 .modal{background:#fff;border-radius:18px;width:100%;max-width:480px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .modal.wide{max-width:720px}
 .modal-h{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 6px 20px} .modal-b{padding:6px 20px 20px;overflow-y:auto}
 @media (max-width:600px){.modal-wrap{place-items:end center;padding:0} .modal{border-radius:18px 18px 0 0;max-height:94vh}}
 #toasts{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,440px)}
-.toast{background:#2a1530;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .4s,transform .4s}
+.toast{background:#0E0E60;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .4s,transform .4s}
 .toast.ok{background:var(--ok)} .toast.bad{background:var(--bad)} .toast.out{opacity:0;transform:translateY(8px)}
 
 /* login */
@@ -144,17 +144,17 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 .authlogo{height:62px;max-width:100%}
 
 /* apresentação */
-.landing{background:radial-gradient(1200px 500px at 85% -10%,#f3dbe8 0,transparent 60%),radial-gradient(900px 400px at -10% 10%,#efe3f1 0,transparent 55%),var(--bg)}
+.landing{background:radial-gradient(1200px 500px at 85% -10%,#d3eef4 0,transparent 60%),radial-gradient(900px 400px at -10% 10%,#e3e6f4 0,transparent 55%),var(--bg)}
 .lp-top{display:flex;align-items:center;gap:10px;padding:16px 22px;max-width:1180px;margin:0 auto}
 .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;max-width:1180px;margin:0 auto;padding:40px 22px 30px}
-.hero h1{font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.05;letter-spacing:-.03em;color:#4A1240;margin:14px 0}
+.hero h1{font-family:"Lexend",var(--font);font-weight:600;font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.05;letter-spacing:-.03em;color:var(--navy);margin:14px 0}
 .hero p{font-size:1.08rem;color:var(--ink-2);max-width:560px}
 .kicker{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--brand-100);padding:6px 12px;border-radius:99px;font-weight:700;font-size:.8rem;color:var(--accent)}
-.mock{background:#fff;border-radius:22px;box-shadow:0 30px 70px rgba(90,23,73,.18);padding:16px;border:1px solid var(--line);transform:rotate(1.5deg)}
+.mock{background:#fff;border-radius:22px;box-shadow:0 30px 70px rgba(14,14,96,.16);padding:16px;border:1px solid var(--line);transform:rotate(1.5deg)}
 .mock-h{display:flex;gap:10px;align-items:center;margin-bottom:12px} .mock-h small{display:block;color:var(--ink-3);font-size:.75rem}
-.mock-video{position:relative;aspect-ratio:4/3;border-radius:16px;background:linear-gradient(160deg,#5A1749,#2b0b26);display:grid;place-items:center;overflow:hidden}
+.mock-video{position:relative;aspect-ratio:4/3;border-radius:16px;background:linear-gradient(160deg,#00628C,#0E0E60);display:grid;place-items:center;overflow:hidden}
 .mv-remote .icon{width:90px;height:90px;color:rgba(255,255,255,.35);stroke-width:1.3}
-.mv-self{position:absolute;right:12px;top:12px;width:26%;aspect-ratio:3/4;border-radius:10px;background:linear-gradient(160deg,#C2457A,#8E2A6E);border:2px solid #fff}
+.mv-self{position:absolute;right:12px;top:12px;width:26%;aspect-ratio:3/4;border-radius:10px;background:linear-gradient(160deg,#0098B4,#00628C);border:2px solid #fff}
 .mv-bar{position:absolute;bottom:12px;display:flex;gap:10px} .mv-bar span{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff} .mv-bar .end{background:#e0384b}
 .mock-row{display:flex;gap:10px;align-items:center;margin-top:12px}
 .feats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:1180px;margin:20px auto;padding:0 22px}
@@ -184,13 +184,13 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 .slot:hover{background:var(--brand);color:#fff} .noslot{text-align:center;color:var(--line)}
 @media (max-width:640px){.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .chosen{margin-top:12px;padding:12px 14px;background:var(--brand-50);border-radius:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.termo{background:#fbf8fb;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.86rem;color:var(--ink-2)} .termo ul{margin:6px 0;padding-left:18px} .termo.pay{background:var(--accent-50);border-color:#f1cddd}
+.termo{background:#f7fafc;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.86rem;color:var(--ink-2)} .termo ul{margin:6px 0;padding-left:18px} .termo.pay{background:var(--accent-50);border-color:#bfe6ee}
 .warnbox{background:var(--warn-50);border-color:#f3dfb8}
 
 /* área do paciente */
 .appt.flash{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-50)}
 .appt h3{margin:2px 0}
-.paybox{margin:12px 0;padding:12px 14px;border-radius:12px;background:#fbf8fb;border:1px solid var(--line)}
+.paybox{margin:12px 0;padding:12px 14px;border-radius:12px;background:#f7fafc;border:1px solid var(--line)}
 .pix{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px dashed var(--brand-100);border-radius:10px;padding:8px 10px;margin:8px 0}
 .stars{display:flex;gap:4px} .stars .st{border:0;background:none;font-size:2rem;color:#ddd;cursor:pointer;line-height:1;padding:0} .stars .st.on{color:#f5a623}
 .stars-t{color:#f5a623;letter-spacing:2px}
@@ -201,34 +201,34 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 .aday{border-top:1px solid var(--line);padding:10px 0} .aday:first-of-type{border-top:0} .aday.today .adh{color:var(--accent)}
 .adh{font-weight:800;font-size:.85rem;margin-bottom:4px;color:var(--brand)} .pad{padding:4px}
 .wrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)} .wrow>b{width:80px}
-.brandprev{display:grid;place-items:center;height:130px;background:#fbf8fb;border-radius:12px;margin:10px 0} .brandprev img{max-height:110px;max-width:90%;object-fit:contain} .brandprev img.round{width:100px;height:100px;border-radius:50%;object-fit:cover}
+.brandprev{display:grid;place-items:center;height:130px;background:#f7fafc;border-radius:12px;margin:10px 0} .brandprev img{max-height:110px;max-width:90%;object-fit:contain} .brandprev img.round{width:100px;height:100px;border-radius:50%;object-fit:cover}
 .presets{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
 .preset{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden;padding:0;cursor:pointer;background:none} .preset span{width:26px;height:34px} .preset:hover{border-color:var(--ink-3)}
 .mrow .btn{flex:none}
 
 /* sala de vídeo */
-.room{position:fixed;inset:0;background:#160812;color:#fff;display:flex;flex-direction:column}
+.room{position:fixed;inset:0;background:#06142b;color:#fff;display:flex;flex-direction:column}
 .room-top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(0,0,0,.25)} .room-top .clogo{height:32px;background:#fff;border-radius:8px;padding:2px 6px}
 .room-top .iconbtn:hover{background:rgba(255,255,255,.1)}
 .room-body{flex:1;display:flex;min-height:0;position:relative}
 .stage{flex:1;position:relative;min-width:0;background:#000}
-#vRemote{width:100%;height:100%;object-fit:contain;background:#0d050b}
+#vRemote{width:100%;height:100%;object-fit:contain;background:#040d1d}
 #vLocal{position:absolute;right:14px;bottom:14px;width:min(26vw,220px);aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:#222;transform:scaleX(-1);box-shadow:0 8px 24px rgba(0,0,0,.4)}
-.waiting{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px;gap:10px;background:radial-gradient(circle at 50% 40%,#3b1233,#12060f)}
-.waiting a{color:#f4a7c4}
+.waiting{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px;gap:10px;background:radial-gradient(circle at 50% 40%,#0d2f55,#06142b)}
+.waiting a{color:#7fd6e6}
 .pulse{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--brand);animation:pl 1.8s infinite} .pulse .icon{width:36px;height:36px}
-@keyframes pl{0%{box-shadow:0 0 0 0 rgba(194,69,122,.6)}100%{box-shadow:0 0 0 28px rgba(194,69,122,0)}}
-.lobby{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,3,8,.55);padding:16px;z-index:5} .lobby .card{color:var(--ink);max-width:380px;width:100%}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(0,152,180,.6)}100%{box-shadow:0 0 0 28px rgba(0,152,180,0)}}
+.lobby{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,12,26,.55);padding:16px;z-index:5} .lobby .card{color:var(--ink);max-width:380px;width:100%}
 .controls{display:flex;justify-content:center;gap:14px;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));background:rgba(0,0,0,.3)}
 .cbtn{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;cursor:pointer} .cbtn:hover{background:rgba(255,255,255,.24)}
-.cbtn.off{background:#fff;color:#160812} .cbtn.end{background:#e0384b;transform:rotate(135deg)} .cbtn .icon{width:24px;height:24px}
+.cbtn.off{background:#fff;color:#06142b} .cbtn.end{background:#e0384b;transform:rotate(135deg)} .cbtn .icon{width:24px;height:24px}
 .rpanel{width:330px;flex:none;background:#fff;color:var(--ink);padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
 .rpanel.closed{display:none} .rpanel .notes{min-height:180px}
 .rchat{position:absolute;right:12px;top:12px;bottom:12px;width:300px;background:#fff;color:var(--ink);border-radius:14px;display:flex;flex-direction:column;padding:10px;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-bottom:8px}
-.msg{align-self:flex-start;background:#f1ecf2;padding:7px 11px;border-radius:12px;max-width:85%;font-size:.9rem;word-wrap:break-word} .msg.me{align-self:flex-end;background:var(--brand);color:#fff}
+.msg{align-self:flex-start;background:#eef3f6;padding:7px 11px;border-radius:12px;max-width:85%;font-size:.9rem;word-wrap:break-word} .msg.me{align-self:flex-end;background:var(--brand);color:#fff}
 .room-msg{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:20px}
-.room .room-msg{min-height:0;height:100%;color:#fff} .room .room-msg .muted{color:#d9c6d4}
+.room .room-msg{min-height:0;height:100%;color:#fff} .room .room-msg .muted{color:#c4d4e4}
 @media (max-width:900px){.rpanel{position:absolute;inset:0 0 0 auto;width:min(92vw,360px);z-index:7;box-shadow:-10px 0 30px rgba(0,0,0,.4)} .rpanel:not(.closed){display:flex} .rchat{left:12px;width:auto}}
 </style>
 </head>
@@ -236,7 +236,7 @@ input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-rad
 <div id="app"></div>
 <div id="toasts" aria-live="polite"></div>
 <script>window.MC_CONFIG=/*CONFIG*/{url:"",key:"",ice:[]};</script>
-<script>/* ===== MedConecta · núcleo: utilitários, dados, login, roteador ===== */
+<script>/* ===== ConsultaOn · núcleo: utilitários, dados, login, roteador ===== */
 'use strict';
 const CFG = window.MC_CONFIG || { url: '', key: '', ice: [] };
 
@@ -389,7 +389,7 @@ const isPatient = () => !!S.user && !S.member;
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
 function applyBrand(c) {
   const r = document.documentElement.style;
-  const p = c?.color_primary || '#6A1B55', a = c?.color_accent || '#C2457A';
+  const p = c?.color_primary || '#00628C', a = c?.color_accent || '#0098B4';
   r.setProperty('--brand', p); r.setProperty('--brand-600', shade(p, -0.18)); r.setProperty('--brand-50', shade(p, 0.92)); r.setProperty('--brand-100', shade(p, 0.82));
   r.setProperty('--accent', a); r.setProperty('--accent-50', shade(a, 0.9));
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', p);
@@ -514,7 +514,7 @@ function payRules(c, fee) {
 }
 const TERMO = c => `Declaro que fui informado(a) de que a teleconsulta é um atendimento médico a distância, realizado por videochamada, conforme a Resolução CFM nº 2.314/2022. Sei que o(a) médico(a) ${c.doctor_name} pode, a qualquer momento, indicar atendimento presencial se julgar necessário; que devo estar em local reservado, com boa conexão; que a consulta não é gravada; e que meus dados são tratados com sigilo, conforme a LGPD (Lei 13.709/2018).`;
 
-/* ===== MedConecta · moldura (topo, menu, sino) ===== */
+/* ===== ConsultaOn · moldura (topo, menu, sino) ===== */
 const NAV_STAFF = [
   ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'],
   ['-', 'Meu consultório'], ['meu-consultorio', 'brush', 'Marca e página'], ['servicos', 'tag', 'Consultas e valores'], ['horarios', 'clock', 'Horários'], ['pagamentos', 'card', 'Regras de pagamento'], ['plano', 'shield', 'Meu plano'],
@@ -529,7 +529,7 @@ function brandBlock() {
   if (isStaff() && S.clinic) return html`<a class="logo" href="#/painel">${S.clinic.logo_path ? html`<img class="clogo" src="${db.publicUrl(S.clinic.logo_path)}" alt="">` : html`<span class="cmark">${initials(S.clinic.doctor_name)}</span>`}<span class="cname">${S.clinic.name}</span></a>`;
   const pc = S.user && !S.member && S.pclinic;
   if (pc) return html`<a class="logo" href="#/minha-area">${pc.logo_path ? html`<img class="clogo" src="${db.publicUrl(pc.logo_path)}" alt="">` : html`<span class="cmark">${initials(pc.doctor_name)}</span>`}<span class="cname">${pc.name}</span></a>`;
-  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}">${LOGO_MARK()}<span class="word"><b>Med</b><i>Conecta</i></span></a>`;
+  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}">${LOGO_MARK()}<span class="word"><b>ConsultaOn</b></span></a>`;
 }
 function shell(body, nav) {
   const staff = isStaff();
@@ -540,7 +540,7 @@ function shell(body, nav) {
       <div class="sep"></div>
       <a href="#/m/${S.clinic.slug}" target="_blank">${icon('ext')}<span>Ver minha página</span></a>
       <a href="#" data-act="logout">${icon('logout')}<span>Sair</span></a>
-      <div class="powered">${LOGO_MARK()} MedConecta</div>
+      <div class="powered">${LOGO_MARK()} ConsultaOn</div>
     </nav><div class="scrim" data-act="menu"></div>` : '';
   if (staff) after(async () => { await loadNotif(); const d = document.getElementById('bellDot'); if (d) { d.textContent = NOTIF.unread; d.classList.toggle('hidden', !NOTIF.unread); } });
   return html`<header class="topbar">
@@ -553,7 +553,7 @@ function shell(body, nav) {
     </header>
     ${staff && S.clinic && !clinicOpen(S.clinic) ? html`<div class="banner bad">Sua página de agendamento está fora do ar (${S.clinic.plan_status === 'suspenso' ? 'plano suspenso' : 'período de teste encerrado'}). <a href="#/plano">Ver meu plano</a></div>` : ''}
     <div class="shell ${staff ? '' : 'noside'}">${side}<main>${body}</main></div>
-    <footer class="foot">MedConecta · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>`;
+    <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>`;
 }
 const clinicOpen = c => c.plan_status === 'ativo' || (c.plan_status === 'teste' && (!c.trial_until || new Date(c.trial_until) > new Date()));
 
@@ -570,7 +570,7 @@ act('notifReadAll', async () => { await db.req(`/rest/v1/notifications?clinic_id
 act('notifClear', async () => { await db.req(`/rest/v1/notifications?clinic_id=eq.${S.clinic.id}&read_at=not.is.null`, { method: 'DELETE' }); NOTIF.at = 0; closeModal(); router(); });
 setInterval(async () => { if (isStaff() && !document.hidden) { await loadNotif(true); const d = document.getElementById('bellDot'); if (d) { d.textContent = NOTIF.unread; d.classList.toggle('hidden', !NOTIF.unread); } } }, 30000);
 
-/* ===== MedConecta · páginas públicas: apresentação, entrar, criar consultório, página do médico ===== */
+/* ===== ConsultaOn · páginas públicas: apresentação, entrar, criar consultório, página do médico ===== */
 
 /* ---------- apresentação (para médicos) ---------- */
 route('/', async () => {
@@ -587,12 +587,12 @@ route('/', async () => {
     ['bell', 'Avisos em tempo real', 'Novo agendamento, comprovante enviado, paciente na sala de espera, cancelamento: tudo no sino do painel.'],
   ];
   return html`<div class="landing">
-    <header class="lp-top"><a class="logo" href="#/">${LOGO_MARK()}<span class="word"><b>Med</b><i>Conecta</i></span></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
+    <header class="lp-top"><a class="logo" href="#/">${LOGO_MARK()}<span class="word"><b>ConsultaOn</b></span></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
     <section class="hero">
       <div class="hero-t">
         <span class="kicker">${icon('sparkle')} Teleconsulta para médicos autônomos</span>
         <h1>Conecte seu consultório ao mundo.</h1>
-        <p>O MedConecta é o seu consultório virtual completo: página de agendamento com a sua marca, pagamento antecipado, sala de espera e videochamada, tudo num só lugar. Você atende pacientes de qualquer cidade sem complicação.</p>
+        <p>O ConsultaOn é o seu consultório virtual completo: página de agendamento com a sua marca, pagamento antecipado, sala de espera e videochamada, tudo num só lugar. Você atende pacientes de qualquer cidade sem complicação.</p>
         <div class="row"><a class="btn primary lg" href="#/criar-conta">Começar teste grátis de 14 dias</a><a class="btn lg" href="#/entrar">Já tenho conta</a></div>
         <p class="tiny muted">Sem cartão de crédito para testar. Seu link fica pronto na hora.</p>
       </div>
@@ -610,7 +610,7 @@ route('/', async () => {
       <li><b>Coloque sua marca</b><span>Envie a logomarca, escolha as cores, defina horários, valores e a chave PIX.</span></li>
       <li><b>Divulgue o link</b><span>Coloque na bio do Instagram e no WhatsApp. O paciente agenda, paga e entra na sala.</span></li>
     </ol><a class="btn primary lg" href="#/criar-conta">Criar meu consultório agora</a></section>
-    <footer class="foot">MedConecta · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>
+    <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>
   </div>`;
 }, { shell: false });
 
@@ -618,7 +618,7 @@ route('/', async () => {
 route('/entrar', async (_, q) => {
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
   return html`<div class="authbox card">
-    <div class="center">${raw('<img src="/logo.svg" alt="MedConecta" class="authlogo">')}</div>
+    <div class="center">${raw('<img src="/logo.svg" alt="ConsultaOn" class="authlogo">')}</div>
     <h1>Entrar</h1>
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
@@ -627,7 +627,7 @@ route('/entrar', async (_, q) => {
       <div class="formerr hidden"></div>
       <button class="btn primary block">Entrar</button>
     </form>
-    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Médico: fale com o suporte MedConecta.</p>
+    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Médico: fale com o suporte ConsultaOn.</p>
     <p class="small">É médico e ainda não tem conta? <a href="#/criar-conta">Crie seu consultório</a>.</p>
   </div>`;
 });
@@ -637,8 +637,8 @@ onForm('login', async d => { await Auth.login(d.email, d.password); toast('Bem-v
 route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
-    <div class="center">${raw('<img src="/logo.svg" alt="MedConecta" class="authlogo">')}</div>
-    <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe MedConecta.</p>
+    <div class="center">${raw('<img src="/logo.svg" alt="ConsultaOn" class="authlogo">')}</div>
+    <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe ConsultaOn.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required placeholder="Dra. Ana Lima"></label>
       <label class="fl">Registro profissional<input class="in" name="council" required placeholder="CRM-BA 12345"></label>
@@ -648,7 +648,7 @@ route('/criar-conta', async () => {
       <label class="fl">E-mail de acesso<input class="in" name="email" type="email" required autocomplete="email"></label>
       <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
       <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os termos de uso e a política de privacidade (LGPD) do MedConecta.</label>
+      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os termos de uso e a política de privacidade (LGPD) do ConsultaOn.</label>
       <div class="formerr hidden span2"></div>
       <button class="btn primary block span2">Criar meu consultório</button>
     </form>
@@ -677,14 +677,14 @@ function pubFrame(c, body) {
     <header class="pub-top"><a class="logo" href="#/m/${c.slug}">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark">${initials(c.doctor_name)}</span>`}<span class="cname">${c.name}</span></a><span class="sp"></span>
       ${S.user ? html`<a class="btn ghost sm" href="#/minha-area">Minha área</a><button class="btn ghost sm" data-act="logout">Sair</button>` : html`<a class="btn ghost sm" href="#/m/${c.slug}/entrar">Entrar</a>`}</header>
     <main class="pub-main">${body}</main>
-    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} MedConecta</a></footer>
+    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} ConsultaOn</a></footer>
   </div>`;
 }
 function slotDays(from) { return [...Array(7)].map((_, i) => addDays(from, i)); }
 
 route('/m/:slug', async ({ slug }, q) => {
   const c = await pubClinic(slug);
-  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o MedConecta</a></div></main></div>`;
+  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o ConsultaOn</a></div></main></div>`;
   applyBrand(c);
   const types = c.types || [];
   const tId = q.get('t'), type = types.find(t => t.id === tId);
@@ -718,7 +718,7 @@ route('/m/:slug', async ({ slug }, q) => {
 }, { shell: false });
 
 async function bookingStep(c, type, sel) {
-  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório do MedConecta)? Basta entrar.</p>
+  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório do ConsultaOn)? Basta entrar.</p>
     <div class="grid g2 collapse">
       <form data-form="pubSignup" class="stack"><h3>Criar conta</h3><input type="hidden" name="back" value="${location.hash}">
         <label class="fl">Nome completo<input class="in" name="name" required></label>
@@ -776,7 +776,7 @@ route('/m/:slug/entrar', async ({ slug }) => {
     <p class="small">Ainda não tem conta? <a href="#/m/${c.slug}">Agende sua primeira consulta</a>.</p></div>`);
 }, { shell: false });
 
-/* ===== MedConecta · área do paciente ===== */
+/* ===== ConsultaOn · área do paciente ===== */
 const roomOpen = a => ['confirmado', 'em_atendimento'].includes(a.status) && Date.now() >= +new Date(a.starts_at) - 30 * 60000 && Date.now() <= +new Date(a.ends_at) + 30 * 60000;
 
 route('/minha-area', async (_, q) => {
@@ -893,7 +893,7 @@ act('pProfile', () => {
 onForm('pProfileSave', async d => { if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.'); for (const p of S.patients) await db.update('patients', { id: p.id }, { name: d.name.trim(), phone: onlyDigits(d.phone) }); await loadSession(true); closeModal(); toast('Dados salvos.', 'ok'); router(); });
 onForm('pPassword', async d => { await db.req('/auth/v1/user', { method: 'PUT', body: { password: d.password } }); closeModal(); toast('Senha trocada.', 'ok'); });
 
-/* ===== MedConecta · painel do médico ===== */
+/* ===== ConsultaOn · painel do médico ===== */
 const pmap = async ids => { ids = [...new Set(ids.filter(Boolean))]; if (!ids.length) return {}; const l = await db.list('patients', { in: { id: ids } }); return Object.fromEntries(l.map(p => [p.id, p])); };
 const pageLink = () => siteUrl('/m/' + S.clinic.slug);
 
@@ -1132,9 +1132,9 @@ route('/avaliacoes', async () => {
     <div class="card">${fb.length ? html`<div class="list">${fb.map(f => html`<a class="li" href="#/consulta/${f.appointment_id}"><span class="grow"><span class="t stars-t">${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</span><span class="small">${f.suggestion || ''}</span><span class="tiny muted">${fDT(f.created_at)}${f.ease ? ' · facilidade ' + f.ease + '/5' : ''}</span></span></a>`)}</div>` : html`<div class="empty">${icon('star')}<div>As avaliações aparecem aqui depois das consultas finalizadas.</div></div>`}</div>`;
 }, { need: 'staff' });
 
-/* ===== MedConecta · configurações do consultório e painel master ===== */
+/* ===== ConsultaOn · configurações do consultório e painel master ===== */
 async function refreshClinic() { S.clinic = await db.one('clinics', { eq: { id: S.clinic.id } }); applyBrand(S.clinic); Object.keys(PUB).forEach(k => delete PUB[k]); }
-const PRESETS = [['#6A1B55', '#C2457A', 'MedConecta'], ['#0B57B3', '#14A3C7', 'Azul'], ['#0F766E', '#22C55E', 'Verde'], ['#1F2937', '#D4A017', 'Grafite e dourado'], ['#7C3AED', '#EC4899', 'Violeta'], ['#B45309', '#F59E0B', 'Terracota'], ['#9D174D', '#F472B6', 'Rosa']];
+const PRESETS = [['#00628C', '#0098B4', 'ConsultaOn'], ['#0E0E60', '#0098B4', 'Azul-marinho'], ['#0B57B3', '#14A3C7', 'Azul'], ['#0F766E', '#22C55E', 'Verde'], ['#1F2937', '#D4A017', 'Grafite e dourado'], ['#7C3AED', '#EC4899', 'Violeta'], ['#B45309', '#F59E0B', 'Terracota'], ['#9D174D', '#F472B6', 'Rosa']];
 
 /* ---------- marca e página ---------- */
 route('/meu-consultorio', async () => {
@@ -1230,7 +1230,7 @@ route('/pagamentos', async () => {
       <label class="chk"><input type="checkbox" name="auto_cancel" ${c.auto_cancel ? 'checked' : ''}> Cancelar automaticamente quando o paciente não anexar os comprovantes até o prazo</label>
       <div class="termo"><b>Como o paciente vê:</b><ul>${payRules(c, 300).map(r => html`<li>${r.replace(/R\$\s?300,00/g, 'valor da consulta')}</li>`)}</ul>${c.pay_mode === 'nenhum' ? html`<p>Sem cobrança antecipada: a consulta já nasce confirmada.</p>` : ''}</div>
       <div class="formerr hidden"></div><button class="btn primary">Salvar regras</button></form></div>
-    <div class="card"><h2>Sala de vídeo reserva (opcional)</h2><p class="small muted">A consulta acontece na sala de vídeo do MedConecta. Se quiser, cadastre um link fixo seu (Google Meet, Zoom) como plano B: ele aparece na sala para você e o paciente.</p>
+    <div class="card"><h2>Sala de vídeo reserva (opcional)</h2><p class="small muted">A consulta acontece na sala de vídeo do ConsultaOn. Se quiser, cadastre um link fixo seu (Google Meet, Zoom) como plano B: ele aparece na sala para você e o paciente.</p>
       <form data-form="saveExt" class="row"><input class="in grow" name="external_room_url" type="url" value="${c.external_room_url || ''}" placeholder="https://meet.google.com/abc-defg-hij"><button class="btn">Salvar</button></form></div>`;
 }, { need: 'staff' });
 onForm('savePay', async d => {
@@ -1248,8 +1248,8 @@ route('/plano', async () => {
     <div class="card"><div class="row between"><h2>${c.plan_status === 'ativo' ? 'Plano ativo' : c.plan_status === 'teste' ? 'Período de teste' : 'Plano suspenso'}</h2><span class="pill ${open ? 'ok' : 'bad'}">${open ? 'página no ar' : 'página fora do ar'}</span></div>
       ${c.plan_status === 'teste' ? html`<p>${days > 0 ? html`Faltam <b>${days} dia(s)</b> do seu teste grátis (até ${fDate(c.trial_until)}).` : 'Seu período de teste terminou.'}</p>` : ''}
       ${c.plan_status === 'ativo' && c.paid_until ? html`<p>Pago até <b>${fDate(c.paid_until)}</b>.</p>` : ''}
-      <p class="small muted">Para contratar, renovar ou tirar dúvidas, fale com a equipe MedConecta.</p>
-      <a class="btn primary" target="_blank" rel="noopener" href="mailto:mh.cuidarsaude@gmail.com?subject=${encodeURIComponent('MedConecta - plano do consultório ' + c.name)}">${icon('send')} Falar com o MedConecta</a></div>`;
+      <p class="small muted">Para contratar, renovar ou tirar dúvidas, fale com a equipe ConsultaOn.</p>
+      <a class="btn primary" target="_blank" rel="noopener" href="mailto:mh.cuidarsaude@gmail.com?subject=${encodeURIComponent('ConsultaOn - plano do consultório ' + c.name)}">${icon('send')} Falar com o ConsultaOn</a></div>`;
 }, { need: 'staff' });
 
 /* ---------- painel master ---------- */
@@ -1257,7 +1257,7 @@ route('/master', async (_, q) => {
   const [clinics, counts] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.list('appointments', { select: 'clinic_id,status' })]);
   const n = id => counts.filter(a => a.clinic_id === id).length, done = id => counts.filter(a => a.clinic_id === id && a.status === 'finalizada').length;
   const f = q.get('f') || 'todos', shown = clinics.filter(c => f === 'todos' || (f === 'fora' ? !clinicOpen(c) : c.plan_status === f));
-  return html`<div class="pagehead"><h1>Painel master · MedConecta</h1></div>
+  return html`<div class="pagehead"><h1>Painel master · ConsultaOn</h1></div>
     <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="l">Consultórios</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Ativos (pagantes)</div><div class="v">${clinics.filter(c => c.plan_status === 'ativo').length}</div></div><div class="card kpi"><div class="l">Em teste</div><div class="v">${clinics.filter(c => c.plan_status === 'teste' && clinicOpen(c)).length}</div></div><div class="card kpi"><div class="l">Fora do ar</div><div class="v">${clinics.filter(c => !clinicOpen(c)).length}</div></div></div>
     <div class="card"><div class="seg">${[['todos', 'Todos'], ['ativo', 'Ativos'], ['teste', 'Em teste'], ['suspenso', 'Suspensos'], ['fora', 'Fora do ar']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
       ${shown.length ? html`<div class="list">${shown.map(c => html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
@@ -1276,7 +1276,7 @@ act('mEdit', async el => {
 onForm('mSave', async d => { await db.update('clinics', { id: d.id }, { plan_status: d.plan_status, trial_until: d.trial_until ? new Date(d.trial_until + 'T23:59:00').toISOString() : null, paid_until: d.paid_until || null, master_notes: d.master_notes || null }); closeModal(); toast('Consultório atualizado.', 'ok'); router(); });
 act('mPw', async el => { const pw = await askText('Nova senha do médico', 'Nova senha (mín. 8)', { value: 'Mc' + Math.random().toString(36).slice(2, 8) + '!', ok: 'Definir' }); if (!pw) return; await db.fn('conta', { action: 'definir_senha', clinic_id: el.dataset.id, password: pw }); modal('Senha definida', `<p>Nova senha: <code>${esc(pw)}</code></p><p class="small muted">Envie ao médico por um canal seguro.</p>`); });
 
-/* ===== MedConecta · sala de vídeo (WebRTC ponto a ponto, sinalização pelo próprio servidor) ===== */
+/* ===== ConsultaOn · sala de vídeo (WebRTC ponto a ponto, sinalização pelo próprio servidor) ===== */
 let ROOM = null;
 window.__leave = () => { if (!ROOM) return; try { ROOM.stop(); } catch { } ROOM = null; };
 

@@ -1,4 +1,4 @@
-/* ===== MedConecta · moldura (topo, menu, sino) ===== */
+/* ===== ConsultaOn · moldura (topo, menu, sino) ===== */
 const NAV_STAFF = [
   ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'],
   ['-', 'Meu consultório'], ['meu-consultorio', 'brush', 'Marca e página'], ['servicos', 'tag', 'Consultas e valores'], ['horarios', 'clock', 'Horários'], ['pagamentos', 'card', 'Regras de pagamento'], ['plano', 'shield', 'Meu plano'],
@@ -13,7 +13,7 @@ function brandBlock() {
   if (isStaff() && S.clinic) return html`<a class="logo" href="#/painel">${S.clinic.logo_path ? html`<img class="clogo" src="${db.publicUrl(S.clinic.logo_path)}" alt="">` : html`<span class="cmark">${initials(S.clinic.doctor_name)}</span>`}<span class="cname">${S.clinic.name}</span></a>`;
   const pc = S.user && !S.member && S.pclinic;
   if (pc) return html`<a class="logo" href="#/minha-area">${pc.logo_path ? html`<img class="clogo" src="${db.publicUrl(pc.logo_path)}" alt="">` : html`<span class="cmark">${initials(pc.doctor_name)}</span>`}<span class="cname">${pc.name}</span></a>`;
-  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}">${LOGO_MARK()}<span class="word"><b>Med</b><i>Conecta</i></span></a>`;
+  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}">${LOGO_MARK()}<span class="word"><b>ConsultaOn</b></span></a>`;
 }
 function shell(body, nav) {
   const staff = isStaff();
@@ -24,7 +24,7 @@ function shell(body, nav) {
       <div class="sep"></div>
       <a href="#/m/${S.clinic.slug}" target="_blank">${icon('ext')}<span>Ver minha página</span></a>
       <a href="#" data-act="logout">${icon('logout')}<span>Sair</span></a>
-      <div class="powered">${LOGO_MARK()} MedConecta</div>
+      <div class="powered">${LOGO_MARK()} ConsultaOn</div>
     </nav><div class="scrim" data-act="menu"></div>` : '';
   if (staff) after(async () => { await loadNotif(); const d = document.getElementById('bellDot'); if (d) { d.textContent = NOTIF.unread; d.classList.toggle('hidden', !NOTIF.unread); } });
   return html`<header class="topbar">
@@ -37,7 +37,7 @@ function shell(body, nav) {
     </header>
     ${staff && S.clinic && !clinicOpen(S.clinic) ? html`<div class="banner bad">Sua página de agendamento está fora do ar (${S.clinic.plan_status === 'suspenso' ? 'plano suspenso' : 'período de teste encerrado'}). <a href="#/plano">Ver meu plano</a></div>` : ''}
     <div class="shell ${staff ? '' : 'noside'}">${side}<main>${body}</main></div>
-    <footer class="foot">MedConecta · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>`;
+    <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>`;
 }
 const clinicOpen = c => c.plan_status === 'ativo' || (c.plan_status === 'teste' && (!c.trial_until || new Date(c.trial_until) > new Date()));
 

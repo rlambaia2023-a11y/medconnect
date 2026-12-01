@@ -1,4 +1,4 @@
-/* ===== MedConecta · sala de vídeo (WebRTC ponto a ponto, sinalização pelo próprio servidor) ===== */
+/* ===== ConsultaOn · sala de vídeo (WebRTC ponto a ponto, sinalização pelo próprio servidor) ===== */
 let ROOM = null;
 window.__leave = () => { if (!ROOM) return; try { ROOM.stop(); } catch { } ROOM = null; };
 

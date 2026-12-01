@@ -1,4 +1,4 @@
-// MedConecta service worker: guarda a página para abrir rápido; dados sempre da rede.
+// ConsultaOn service worker: guarda a página para abrir rápido; dados sempre da rede.
 const C = 'mc-__VER__';
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(['/', '/icon.svg', '/logo.svg'])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

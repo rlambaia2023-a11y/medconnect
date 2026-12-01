@@ -1,4 +1,4 @@
-# MedConecta
+# ConsultaOn
 **Conecte seu consultório ao mundo.**
 
 Plataforma de atendimento online para médicos autônomos, vendida por assinatura. Cada médico cria a conta, coloca nome, logomarca e cores, e ganha o link próprio de agendamento (`/#/m/<endereco>`). Sistema separado do PEPMH: banco, servidor e código próprios.

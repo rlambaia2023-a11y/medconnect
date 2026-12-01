@@ -1,4 +1,4 @@
-/* ===== MedConecta · núcleo: utilitários, dados, login, roteador ===== */
+/* ===== ConsultaOn · núcleo: utilitários, dados, login, roteador ===== */
 'use strict';
 const CFG = window.MC_CONFIG || { url: '', key: '', ice: [] };
 
@@ -151,7 +151,7 @@ const isPatient = () => !!S.user && !S.member;
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
 function applyBrand(c) {
   const r = document.documentElement.style;
-  const p = c?.color_primary || '#6A1B55', a = c?.color_accent || '#C2457A';
+  const p = c?.color_primary || '#00628C', a = c?.color_accent || '#0098B4';
   r.setProperty('--brand', p); r.setProperty('--brand-600', shade(p, -0.18)); r.setProperty('--brand-50', shade(p, 0.92)); r.setProperty('--brand-100', shade(p, 0.82));
   r.setProperty('--accent', a); r.setProperty('--accent-50', shade(a, 0.9));
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', p);

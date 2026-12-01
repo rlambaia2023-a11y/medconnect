@@ -1,4 +1,4 @@
-/* ===== MedConecta · páginas públicas: apresentação, entrar, criar consultório, página do médico ===== */
+/* ===== ConsultaOn · páginas públicas: apresentação, entrar, criar consultório, página do médico ===== */
 
 /* ---------- apresentação (para médicos) ---------- */
 route('/', async () => {
@@ -15,12 +15,12 @@ route('/', async () => {
     ['bell', 'Avisos em tempo real', 'Novo agendamento, comprovante enviado, paciente na sala de espera, cancelamento: tudo no sino do painel.'],
   ];
   return html`<div class="landing">
-    <header class="lp-top"><a class="logo" href="#/">${LOGO_MARK()}<span class="word"><b>Med</b><i>Conecta</i></span></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
+    <header class="lp-top"><a class="logo" href="#/">${LOGO_MARK()}<span class="word"><b>ConsultaOn</b></span></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
     <section class="hero">
       <div class="hero-t">
         <span class="kicker">${icon('sparkle')} Teleconsulta para médicos autônomos</span>
         <h1>Conecte seu consultório ao mundo.</h1>
-        <p>O MedConecta é o seu consultório virtual completo: página de agendamento com a sua marca, pagamento antecipado, sala de espera e videochamada, tudo num só lugar. Você atende pacientes de qualquer cidade sem complicação.</p>
+        <p>O ConsultaOn é o seu consultório virtual completo: página de agendamento com a sua marca, pagamento antecipado, sala de espera e videochamada, tudo num só lugar. Você atende pacientes de qualquer cidade sem complicação.</p>
         <div class="row"><a class="btn primary lg" href="#/criar-conta">Começar teste grátis de 14 dias</a><a class="btn lg" href="#/entrar">Já tenho conta</a></div>
         <p class="tiny muted">Sem cartão de crédito para testar. Seu link fica pronto na hora.</p>
       </div>
@@ -38,7 +38,7 @@ route('/', async () => {
       <li><b>Coloque sua marca</b><span>Envie a logomarca, escolha as cores, defina horários, valores e a chave PIX.</span></li>
       <li><b>Divulgue o link</b><span>Coloque na bio do Instagram e no WhatsApp. O paciente agenda, paga e entra na sala.</span></li>
     </ol><a class="btn primary lg" href="#/criar-conta">Criar meu consultório agora</a></section>
-    <footer class="foot">MedConecta · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>
+    <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>
   </div>`;
 }, { shell: false });
 
@@ -46,7 +46,7 @@ route('/', async () => {
 route('/entrar', async (_, q) => {
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
   return html`<div class="authbox card">
-    <div class="center">${raw('<img src="/logo.svg" alt="MedConecta" class="authlogo">')}</div>
+    <div class="center">${raw('<img src="/logo.svg" alt="ConsultaOn" class="authlogo">')}</div>
     <h1>Entrar</h1>
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
@@ -55,7 +55,7 @@ route('/entrar', async (_, q) => {
       <div class="formerr hidden"></div>
       <button class="btn primary block">Entrar</button>
     </form>
-    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Médico: fale com o suporte MedConecta.</p>
+    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Médico: fale com o suporte ConsultaOn.</p>
     <p class="small">É médico e ainda não tem conta? <a href="#/criar-conta">Crie seu consultório</a>.</p>
   </div>`;
 });
@@ -65,8 +65,8 @@ onForm('login', async d => { await Auth.login(d.email, d.password); toast('Bem-v
 route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
-    <div class="center">${raw('<img src="/logo.svg" alt="MedConecta" class="authlogo">')}</div>
-    <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe MedConecta.</p>
+    <div class="center">${raw('<img src="/logo.svg" alt="ConsultaOn" class="authlogo">')}</div>
+    <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe ConsultaOn.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required placeholder="Dra. Ana Lima"></label>
       <label class="fl">Registro profissional<input class="in" name="council" required placeholder="CRM-BA 12345"></label>
@@ -76,7 +76,7 @@ route('/criar-conta', async () => {
       <label class="fl">E-mail de acesso<input class="in" name="email" type="email" required autocomplete="email"></label>
       <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
       <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os termos de uso e a política de privacidade (LGPD) do MedConecta.</label>
+      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os termos de uso e a política de privacidade (LGPD) do ConsultaOn.</label>
       <div class="formerr hidden span2"></div>
       <button class="btn primary block span2">Criar meu consultório</button>
     </form>
@@ -105,14 +105,14 @@ function pubFrame(c, body) {
     <header class="pub-top"><a class="logo" href="#/m/${c.slug}">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark">${initials(c.doctor_name)}</span>`}<span class="cname">${c.name}</span></a><span class="sp"></span>
       ${S.user ? html`<a class="btn ghost sm" href="#/minha-area">Minha área</a><button class="btn ghost sm" data-act="logout">Sair</button>` : html`<a class="btn ghost sm" href="#/m/${c.slug}/entrar">Entrar</a>`}</header>
     <main class="pub-main">${body}</main>
-    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} MedConecta</a></footer>
+    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} ConsultaOn</a></footer>
   </div>`;
 }
 function slotDays(from) { return [...Array(7)].map((_, i) => addDays(from, i)); }
 
 route('/m/:slug', async ({ slug }, q) => {
   const c = await pubClinic(slug);
-  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o MedConecta</a></div></main></div>`;
+  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o ConsultaOn</a></div></main></div>`;
   applyBrand(c);
   const types = c.types || [];
   const tId = q.get('t'), type = types.find(t => t.id === tId);
@@ -146,7 +146,7 @@ route('/m/:slug', async ({ slug }, q) => {
 }, { shell: false });
 
 async function bookingStep(c, type, sel) {
-  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório do MedConecta)? Basta entrar.</p>
+  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório do ConsultaOn)? Basta entrar.</p>
     <div class="grid g2 collapse">
       <form data-form="pubSignup" class="stack"><h3>Criar conta</h3><input type="hidden" name="back" value="${location.hash}">
         <label class="fl">Nome completo<input class="in" name="name" required></label>

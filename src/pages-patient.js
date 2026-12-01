@@ -1,4 +1,4 @@
-/* ===== MedConecta · área do paciente ===== */
+/* ===== ConsultaOn · área do paciente ===== */
 const roomOpen = a => ['confirmado', 'em_atendimento'].includes(a.status) && Date.now() >= +new Date(a.starts_at) - 30 * 60000 && Date.now() <= +new Date(a.ends_at) + 30 * 60000;
 
 route('/minha-area', async (_, q) => {

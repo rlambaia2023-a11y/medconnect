@@ -1,4 +1,4 @@
-// MedConecta — contas: cadastro de médico e paciente (conta já nasce confirmada) e troca de senha pela equipe/master.
+// ConsultaOn — contas: cadastro de médico e paciente (conta já nasce confirmada) e troca de senha pela equipe/master.
 import { createClient } from "npm:@supabase/supabase-js@2";
 const URL = Deno.env.get("SUPABASE_URL")!, SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(URL, SR, { auth: { persistSession: false } });
@@ -13,7 +13,7 @@ async function createUser(email: string, password: string, name: string) {
   if (!password || password.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres.");
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } });
   if (error) {
-    if (/already|registered|exists/i.test(error.message)) throw new Error("Este e-mail já tem conta no MedConecta. Use \"Entrar\" (ou \"Esqueci a senha\").");
+    if (/already|registered|exists/i.test(error.message)) throw new Error("Este e-mail já tem conta no ConsultaOn. Use \"Entrar\" (ou \"Esqueci a senha\").");
     throw new Error(error.message);
   }
   return data.user!;
