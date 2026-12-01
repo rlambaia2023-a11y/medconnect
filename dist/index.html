@@ -1464,6 +1464,7 @@ async function roomLobby(a, staff, c) {
   catch (e) { document.getElementById('rLobbyErr').textContent = 'Não conseguimos acessar câmera/microfone: ' + (e.name === 'NotAllowedError' ? 'permita o acesso no navegador (ícone de cadeado ao lado do endereço) e recarregue a página.' : e.message); }
 }
 act('rJoin', async () => { if (!ROOM) return; if (!ROOM.local) { try { await ROOM.media(); } catch (e) { toast('Permita o acesso à câmera e ao microfone.', 'bad'); return; } } document.getElementById('rLobby').remove(); ROOM.join(); });
+act('rTakeBack', async () => { if (!ROOM) return; ROOM.alive = true; ROOM.retry = 0; try { await ROOM.media(); } catch (e) { toast('Permita o acesso à câmera e ao microfone.', 'bad'); return; } document.getElementById('rWaitTxt').textContent = 'Reconectando…'; ROOM.join(); });
 act('rMic', () => ROOM?.toggle('audio'));
 act('rCam', () => ROOM?.toggle('video'));
 act('rFlip', () => ROOM?.flip());
@@ -1478,51 +1479,110 @@ act('rFinish', async () => {
 });
 
 class Room {
-  constructor(a, staff, c) { Object.assign(this, { a, staff, c, local: null, pc: null, ws: null, pend: [], facing: 'user', alive: true, t0: null, retry: 0, remoteOn: false }); }
+  // sid: identifica esta página; rsid: a página do outro lado com quem a conexão de vídeo (pc) foi feita
+  constructor(a, staff, c) { Object.assign(this, { a, staff, c, local: null, pc: null, ws: null, pend: [], facing: 'user', alive: true, t0: null, retry: 0, remoteOn: false, sid: uid(), rsid: '' }); }
+  live() { return !!this.pc && ['connected', 'connecting'].includes(this.pc.connectionState); }
   $(id) { return document.getElementById(id); }
   state(t) { const e = this.$('rState'); if (e) e.textContent = t; }
   async media() {
     this.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { facingMode: this.facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
     this.$('vLocal').srcObject = this.local; this.state('Câmera pronta');
+    this.loadIce();
   }
-  join() {
-    this.state('Conectando…');
+  loadIce() {
+    // servidores TURN (retransmissão) vêm do servidor, com credenciais temporárias
+    if (!this.iceP) this.iceP = fetch('/ice', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => { this.ice = Array.isArray(j.iceServers) ? j.iceServers : []; }).catch(() => { this.ice = []; });
+    return this.iceP;
+  }
+  async join() {
+    if (!this.live()) this.state('Conectando…');
+    await Promise.race([this.loadIce(), new Promise(r => setTimeout(r, 3000))]);
+    if (!this.alive) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = this.ws = new WebSocket(`${proto}://${location.host}/ws?room=${this.a.room_token}&role=${this.staff ? 'medico' : 'paciente'}`);
-    ws.onopen = () => { this.retry = 0; this.state(this.staff ? 'Na sala · aguardando o paciente' : 'Na sala de espera'); };
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } this.onMsg(m); };
-    ws.onclose = () => { if (!this.alive) return; this.state('Reconectando…'); setTimeout(() => this.alive && this.join(), Math.min(8000, 800 * (++this.retry))); };
+    try { if (this.ws) { this.ws.onclose = null; this.ws.close(); } } catch { }
+    const ws = this.ws = new WebSocket(`${proto}://${location.host}/ws?room=${this.a.room_token}&role=${this.staff ? 'medico' : 'paciente'}&sid=${this.sid}`);
+    ws.onopen = () => { if (ws !== this.ws) return; this.retry = 0; if (!this.live()) this.state(this.staff ? 'Na sala · aguardando o paciente' : 'Na sala de espera'); };
+    ws.onmessage = e => { if (ws !== this.ws) return; let m; try { m = JSON.parse(e.data); } catch { return; } this.onMsg(m).catch(err => console.warn('sala:', err)); };
+    ws.onclose = e => {
+      if (!this.alive || ws !== this.ws) return;
+      // 4000 = esta sala foi aberta em outra aba/aparelho do mesmo lado: não reconecta (senão as duas ficam se derrubando)
+      if (e.code === 4000) { this.takenOver(); return; }
+      if (e.code === 4001) return;
+      // a chamada de vídeo continua pelo caminho direto; só o canal de controle reconecta
+      if (!this.live()) this.state('Reconectando…');
+      setTimeout(() => this.alive && ws === this.ws && this.join(), Math.min(8000, 800 * (++this.retry)));
+    };
     clearInterval(this.ping); this.ping = setInterval(() => this.send({ t: 'ping' }), 25000);
     const form = this.$('rChatForm'); if (form) form.onsubmit = e => { e.preventDefault(); const i = this.$('rChatIn'); const v = i.value.trim(); if (!v) return; this.send({ t: 'chat', text: v }); this.addMsg(v, true); i.value = ''; };
   }
   send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   async onMsg(m) {
-    if (m.t === 'peers') { if (m.n > 0 && this.staff) this.offer(); if (m.n > 0 && !this.staff) this.state('Conectando com o médico…'); }
-    else if (m.t === 'joined') { if (this.staff) this.offer(); else this.state('O médico entrou. Conectando…'); }
-    else if (m.t === 'left') { this.showWait(true); this.state(this.staff ? 'O paciente saiu da sala' : 'O médico saiu da sala por um momento'); }
-    else if (m.t === 'offer' && !this.staff) { this.newPc(); await this.pc.setRemoteDescription(m.sdp); await this.flush(); const ans = await this.pc.createAnswer(); await this.pc.setLocalDescription(ans); this.send({ t: 'answer', sdp: this.pc.localDescription }); }
-    else if (m.t === 'answer' && this.staff && this.pc) { await this.pc.setRemoteDescription(m.sdp); await this.flush(); }
-    else if (m.t === 'ice') { if (this.pc?.remoteDescription) { try { await this.pc.addIceCandidate(m.c); } catch { } } else this.pend.push(m.c); }
+    // o médico (staff) faz a oferta. Só recria a conexão de vídeo se o outro lado é outra página (sid novo) ou se ela não está de pé.
+    if (m.t === 'peers' || m.t === 'joined') {
+      const other = m.t === 'joined' || m.n > 0; if (!other) return;
+      this.peerGone = false;
+      if (this.staff) { if (m.sid && m.sid === this.rsid && this.live()) return; this.offer(m.sid); }
+      else if (!this.live()) this.state(m.t === 'joined' ? 'O médico entrou. Conectando…' : 'Conectando com o médico…');
+    }
+    else if (m.t === 'left') { this.peerGone = true; if (!this.live()) { this.showWait(true); this.state(this.staff ? 'O paciente saiu da sala' : 'O médico saiu da sala por um momento'); } }
+    else if (m.t === 'offer' && !this.staff) {
+      if (!this.pc || m.sid !== this.rsid || ['failed', 'closed'].includes(this.pc.connectionState) && !m.restart) { this.newPc(); this.rsid = m.sid; }
+      await this.pc.setRemoteDescription(m.sdp); await this.flush();
+      await this.pc.setLocalDescription(await this.pc.createAnswer());
+      this.send({ t: 'answer', sdp: this.pc.localDescription, sid: this.sid });
+    }
+    else if (m.t === 'answer' && this.staff && this.pc) {
+      if (m.sid !== this.rsid || this.pc.signalingState !== 'have-local-offer') return; // resposta antiga/de outra página
+      await this.pc.setRemoteDescription(m.sdp); await this.flush();
+    }
+    else if (m.t === 'ice') {
+      if (m.sid && m.sid !== this.rsid) { if (!this.staff) this.pend.push(m); return; } // paciente pode receber ICE antes da oferta
+      if (this.pc?.remoteDescription) { try { await this.pc.addIceCandidate(m.c); } catch { } } else this.pend.push(m);
+    }
     else if (m.t === 'chat') { this.addMsg(m.text, false); if (this.$('rChatBox').classList.contains('hidden')) this.$('chatDot').classList.remove('hidden'); }
     else if (m.t === 'end' && !this.staff) { this.stop(); document.getElementById('room').innerHTML = `<div class="room-msg"><h2>Consulta finalizada</h2><p class="muted">Obrigado por se consultar com ${esc(this.c.doctor_name)}. Os documentos enviados ficam na sua área.</p><button class="btn primary" data-act="pFeedback" data-id="${this.a.id}">${String(icon('star'))} Avaliar atendimento</button><a class="btn" href="#/minha-area">Ir para minha área</a></div>`; feedbackModal(this.a.id); }
     else if (m.t === 'full') { this.state('Sala cheia: já há outra pessoa conectada nesta consulta.'); }
   }
-  async flush() { for (const c of this.pend.splice(0)) { try { await this.pc.addIceCandidate(c); } catch { } } }
+  async flush() { for (const m of this.pend.splice(0)) { if (m.sid && m.sid !== this.rsid) continue; try { await this.pc.addIceCandidate(m.c); } catch { } } }
+  takenOver() {
+    // outra aba/aparelho do mesmo lado assumiu a sala: libera câmera e mostra a opção de voltar a usar esta
+    this.alive = false; clearInterval(this.ping); try { this.pc?.close(); } catch { } this.pc = null; this.rsid = '';
+    this.local?.getTracks().forEach(t => t.stop()); this.local = null;
+    this.showWait(true); this.state('Sala aberta em outra aba ou aparelho');
+    const w = this.$('rWaitTxt'); if (w) w.innerHTML = `Esta sala foi aberta em outra aba ou aparelho, e a chamada passou para lá.<br><button class="btn primary" data-act="rTakeBack" style="margin-top:12px">Usar a chamada aqui</button>`;
+  }
   newPc() {
     try { this.pc?.close(); } catch { }
-    const pc = this.pc = new RTCPeerConnection({ iceServers: CFG.ice && CFG.ice.length ? CFG.ice : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] });
+    const ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...(this.ice && this.ice.length ? this.ice : (CFG.ice || []))];
+    const pc = this.pc = new RTCPeerConnection({ iceServers: ice });
     this.local.getTracks().forEach(t => pc.addTrack(t, this.local));
-    pc.onicecandidate = e => { if (e.candidate) this.send({ t: 'ice', c: e.candidate }); };
+    pc.onicecandidate = e => { if (e.candidate && pc === this.pc) this.send({ t: 'ice', c: e.candidate, sid: this.sid }); };
     pc.ontrack = e => { const v = this.$('vRemote'); if (v.srcObject !== e.streams[0]) { v.srcObject = e.streams[0]; v.play().catch(() => { }); } };
     pc.onconnectionstatechange = () => {
+      if (pc !== this.pc) return;
       const s = pc.connectionState;
-      if (s === 'connected') { this.showWait(false); this.state('Conectado'); if (!this.t0) { this.t0 = Date.now(); this.timer = setInterval(() => { const e = this.$('rTimer'); if (!e) return; const s = Math.floor((Date.now() - this.t0) / 1000); e.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; }, 1000); } }
+      if (s === 'connected') { this.fails = 0; this.showWait(false); this.state('Conectado'); if (!this.t0) { this.t0 = Date.now(); this.timer = setInterval(() => { const e = this.$('rTimer'); if (!e) return; const s = Math.floor((Date.now() - this.t0) / 1000); e.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; }, 1000); } }
+      else if ((s === 'disconnected' || s === 'failed') && this.peerGone) { this.showWait(true); this.state(this.staff ? 'O paciente saiu da sala' : 'O médico saiu da sala por um momento'); }
       else if (s === 'disconnected') this.state('Conexão instável…');
-      else if (s === 'failed') { this.state('A conexão caiu. Tentando de novo…'); if (this.staff) setTimeout(() => this.alive && this.offer(), 1500); }
+      else if (s === 'failed') {
+        this.state('A conexão caiu. Tentando de novo…');
+        // tenta reiniciar o caminho de rede na mesma conexão (ICE restart) em vez de derrubar tudo
+        if (this.staff) setTimeout(() => { if (this.alive && pc === this.pc && pc.connectionState === 'failed') this.offer(this.rsid, true); }, 1500);
+        if (++this.fails >= 3) this.state('Não foi possível ligar os dois aparelhos diretamente. A rede pode estar bloqueando a chamada' + (this.c?.external_room_url ? ': use a sala reserva.' : '.'));
+      }
     };
     return pc;
   }
-  async offer() { const pc = this.newPc(); const o = await pc.createOffer(); await pc.setLocalDescription(o); this.send({ t: 'offer', sdp: pc.localDescription }); }
+  async offer(rsid, restart) {
+    // restart = mesma página do outro lado: reaproveita a conexão e só reinicia o caminho de rede
+    const reuse = restart && this.pc && rsid === this.rsid && this.pc.connectionState !== 'closed';
+    const pc = reuse ? this.pc : this.newPc(); this.rsid = rsid || '';
+    if (!reuse) this.pend = [];
+    const o = await pc.createOffer(reuse ? { iceRestart: true } : undefined);
+    if (pc !== this.pc) return;
+    await pc.setLocalDescription(o);
+    this.send({ t: 'offer', sdp: pc.localDescription, sid: this.sid, restart: !!reuse });
+  }
   showWait(on) { this.$('rWait')?.classList.toggle('hidden', !on); }
   toggle(kind) { const t = this.local?.getTracks().find(x => x.kind === kind); if (!t) return; t.enabled = !t.enabled; const b = this.$(kind === 'audio' ? 'bMic' : 'bCam'); b.classList.toggle('off', !t.enabled); b.innerHTML = String(icon(kind === 'audio' ? (t.enabled ? 'mic' : 'micoff') : (t.enabled ? 'cam' : 'camoff'))); }
   async replaceVideo(track) { const s = this.pc?.getSenders().find(x => x.track?.kind === 'video'); if (s) await s.replaceTrack(track); }
