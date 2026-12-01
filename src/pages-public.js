@@ -44,11 +44,12 @@ route('/', async () => {
 
 /* ---------- entrar ---------- */
 route('/entrar', async (_, q) => {
+  if (q.get('aba') === '1') { try { if (!TAB.on()) { sessionStorage.setItem('mc_tab', '1'); S.ready = false; S.user = null; await loadSession(true); } } catch { } }
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
   if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
   return html`<div class="authbox card">
     <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
-    <h1>Entrar</h1>
+    <h1>Entrar</h1>${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
       <label class="fl">E-mail<input class="in" name="email" type="email" required autocomplete="email"></label>
@@ -239,6 +240,33 @@ onForm('patSignup', async d => {
   await loadSession(true);
   toast('Cadastro feito! Agora é só escolher o horário.', 'ok');
   go(d.volta || '#/m/' + d.slug);
+});
+
+route('/ativar/:token', async ({ token }) => {
+  let v;
+  try { v = await db.fn('conta', { action: 'ver_convite', token }); }
+  catch (e) { return html`<div class="pub"><main class="pub-main"><div class="authbox card center"><h1>Link inválido</h1><p class="muted">${e.message}</p><a class="btn" href="#/entrar">Ir para entrar</a></div></main></div>`; }
+  const c = v.clinic; applyBrand(c);
+  const box = body => pubFrame({ ...c, open: true }, html`<div class="authbox card">${body}</div>`);
+  if (v.validated) return box(html`<h1>Cadastro já validado ✅</h1><p>Seu acesso ao ${c.name} já está ativo. Entre com seu e-mail e senha.</p><a class="btn primary block" href="#/m/${c.slug}/entrar">Entrar</a>`);
+  if (v.used) return box(html`<h1>Link substituído</h1><p class="muted">O consultório enviou um link mais novo. Use a última mensagem que você recebeu por e-mail ou WhatsApp.</p>`);
+  if (v.expired) return box(html`<h1>Link vencido</h1><p class="muted">Este link valia por 7 dias. Peça ao consultório para reenviar.</p>`);
+  if (S.user) { AUTH.del(); S.user = null; S.patients = []; }
+  return box(html`<h1>Valide seu cadastro</h1>
+    <p>Olá, <b>${v.name}</b>! O ${c.name}${c.doctor_name ? ' (' + c.doctor_name + ')' : ''} fez o seu cadastro para atendimento online.</p>
+    <p class="small muted">Seu e-mail de acesso: <b>${v.email}</b>. Agora é só criar a sua senha.</p>
+    <form data-form="ativar" class="stack"><input type="hidden" name="token" value="${token}"><input type="hidden" name="slug" value="${c.slug}">
+      <label class="fl">Crie uma senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="chk"><input type="checkbox" name="lgpd" required> Confirmo meus dados e autorizo o uso deles pelo consultório para o meu atendimento, conforme a LGPD (Lei 13.709/2018).</label>
+      <div class="formerr hidden"></div><button class="btn primary lg block">Validar e entrar</button></form>`);
+}, { shell: false });
+onForm('ativar', async d => {
+  if (d.password !== d.password2) throw new Error('As senhas não conferem.');
+  const r = await db.fn('conta', { action: 'ativar', token: d.token, password: d.password, lgpd: !!d.lgpd });
+  await Auth.login(r.email, d.password);
+  toast('Cadastro validado! Bem-vindo(a).', 'ok');
+  go('#/minha-area');
 });
 
 route('/m/:slug/entrar', async ({ slug }) => {

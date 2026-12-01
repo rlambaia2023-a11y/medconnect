@@ -61,6 +61,14 @@ const LS = {
   del(k) { try { localStorage.removeItem(k); } catch { } },
 };
 
+/* ---------- sessão: normal (todas as abas) ou só nesta aba (?aba=1 na tela de entrar) ---------- */
+const TAB = { on() { try { return sessionStorage.getItem('mc_tab') === '1'; } catch { return false; } } };
+const AUTH = {
+  get() { try { if (TAB.on()) { const v = sessionStorage.getItem('mc_auth'); return v ? JSON.parse(v) : null; } } catch { } return LS.get('mc_auth'); },
+  set(v) { if (TAB.on()) { try { sessionStorage.setItem('mc_auth', JSON.stringify(v)); return; } catch { } } LS.set('mc_auth', v); },
+  del() { if (TAB.on()) { try { sessionStorage.removeItem('mc_auth'); return; } catch { } } LS.del('mc_auth'); },
+};
+
 /* ---------- erros em português ---------- */
 function traduzErro(m) {
   const s = String(m || '');
@@ -76,7 +84,7 @@ function traduzErro(m) {
 /* ---------- Supabase (REST puro, sem bibliotecas) ---------- */
 const db = {
   async req(path, opt = {}, retry = true) {
-    const auth = LS.get('mc_auth');
+    const auth = AUTH.get();
     const headers = { apikey: CFG.key, 'Content-Type': 'application/json', ...(opt.headers || {}) };
     if (auth?.access_token) headers.Authorization = 'Bearer ' + auth.access_token;
     let res;
@@ -117,23 +125,23 @@ const db = {
 /* ---------- login ---------- */
 const S = { user: null, clinic: null, member: null, master: false, patients: [], ready: false };
 const Auth = {
-  save(d) { LS.set('mc_auth', { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); },
+  save(d) { AUTH.set({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); },
   async login(email, password) {
     const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
     Auth.save(d); await loadSession(true);
   },
   async refresh() {
-    const a = LS.get('mc_auth'); if (!a?.refresh_token) return false;
+    const a = AUTH.get(); if (!a?.refresh_token) return false;
     try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); Auth.save(d); return true; }
-    catch { LS.del('mc_auth'); return false; }
+    catch { AUTH.del(); return false; }
   },
-  async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } LS.del('mc_auth'); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
+  async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } AUTH.del(); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
 };
 async function loadSession(force) {
   if (S.ready && !force) return;
   S.ready = true;
-  if (!LS.get('mc_auth')) return;
-  try { S.user = await db.req('/auth/v1/user'); } catch { LS.del('mc_auth'); S.user = null; return; }
+  if (!AUTH.get()) return;
+  try { S.user = await db.req('/auth/v1/user'); } catch { AUTH.del(); S.user = null; return; }
   const [mem, adm, pats] = await Promise.all([
     db.list('clinic_members', { eq: { user_id: S.user.id } }),
     db.list('platform_admins', {}).catch(() => []),

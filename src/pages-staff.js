@@ -185,14 +185,14 @@ route('/pacientes', async (_, q) => {
   const list = await db.list('patients', { eq: { clinic_id: S.clinic.id }, order: 'name', ...(busca ? { or: `(name.ilike.*${busca.replace(/[,()*]/g, '')}*,phone.ilike.*${onlyDigits(busca) || 'x'}*,cpf.ilike.*${onlyDigits(busca) || 'x'}*)` } : {}), limit: 300 });
   return html`<div class="pagehead"><h1>Pacientes</h1><button class="btn primary" data-act="patNew">${icon('plus')} Novo paciente</button></div>
     <div class="card"><form class="row" onsubmit="event.preventDefault();location.hash='#/pacientes?q='+encodeURIComponent(this.q.value)"><input class="in grow" name="q" placeholder="Buscar por nome, CPF ou telefone" value="${busca}"><button class="btn">${icon('search')}</button></form>
-    ${list.length ? html`<div class="list">${list.map(p => html`<a class="li" href="#/paciente/${p.id}"><span class="av">${initials(p.name)}</span><span class="grow"><span class="t">${p.name}</span><span class="tiny muted">${fPhone(p.phone)}${p.user_id ? ' · tem acesso à área do paciente' : ''}</span></span>${icon('chev')}</a>`)}</div>` : html`<div class="empty">${icon('users')}<div>${busca ? 'Nenhum paciente encontrado.' : 'Os pacientes aparecem aqui assim que agendarem pela sua página.'}</div></div>`}</div>`;
+    ${list.length ? html`<div class="list">${list.map(p => html`<a class="li" href="#/paciente/${p.id}"><span class="av">${initials(p.name)}</span><span class="grow"><span class="t">${p.name}</span><span class="tiny muted">${fPhone(p.phone)}</span></span>${p.validated_at ? '' : html`<span class="pill warn">aguardando validação</span>`}${icon('chev')}</a>`)}</div>` : html`<div class="empty">${icon('users')}<div>${busca ? 'Nenhum paciente encontrado.' : 'Os pacientes aparecem aqui assim que agendarem pela sua página.'}</div></div>`}</div>`;
 }, { need: 'staff' });
 
 route('/paciente/:id', async ({ id }) => {
   const p = await db.one('patients', { eq: { id } }); if (!p) return html`<div class="card">Paciente não encontrado.</div>`;
   const [appts, docs] = await Promise.all([db.list('appointments', { eq: { patient_id: id }, order: 'starts_at.desc' }), db.list('documents', { eq: { patient_id: id }, order: 'created_at.desc' })]);
-  return html`<div class="pagehead"><div class="row"><button class="iconbtn" data-act="back" aria-label="Voltar">${icon('back')}</button><h1>${p.name}</h1></div><div class="row"><button class="btn" data-act="patEdit" data-id="${p.id}">${icon('edit')} Editar</button>${p.user_id ? html`<button class="btn" data-act="patPw" data-id="${p.id}">${icon('lock')} Nova senha</button>` : ''}</div></div>
-    <div class="card"><dl class="dl"><dt>WhatsApp</dt><dd>${p.phone ? html`<a target="_blank" rel="noopener" href="${waLink(p.phone, '')}">${fPhone(p.phone)}</a>` : '—'}</dd><dt>E-mail</dt><dd>${p.email || '—'}</dd><dt>CPF</dt><dd>${fCPF(p.cpf) || '—'}</dd><dt>Nascimento</dt><dd>${fDate(p.birth_date) || '—'}</dd><dt>Acesso</dt><dd>${p.user_id ? 'tem conta na área do paciente' : 'sem conta (cadastrado pela equipe)'}</dd>${p.notes ? html`<dt>Observações</dt><dd>${p.notes}</dd>` : ''}</dl></div>
+  return html`<div class="pagehead"><div class="row"><button class="iconbtn" data-act="back" aria-label="Voltar">${icon('back')}</button><h1>${p.name}</h1></div><div class="row"><button class="btn" data-act="patEdit" data-id="${p.id}">${icon('edit')} Editar</button>${p.user_id && p.validated_at ? html`<button class="btn" data-act="patPw" data-id="${p.id}">${icon('lock')} Nova senha</button>` : ''}</div></div>
+    <div class="card"><dl class="dl"><dt>WhatsApp</dt><dd>${p.phone ? html`<a target="_blank" rel="noopener" href="${waLink(p.phone, '')}">${fPhone(p.phone)}</a>` : '—'}</dd><dt>E-mail</dt><dd>${p.email || '—'}</dd><dt>CPF</dt><dd>${fCPF(p.cpf) || '—'}</dd><dt>Nascimento</dt><dd>${fDate(p.birth_date) || '—'}</dd><dt>Acesso</dt><dd>${p.validated_at ? html`<span class="pill ok">${icon('check')} cadastro validado em ${fDate(p.validated_at)}</span>` : html`<span class="pill warn">aguardando validação</span> <button class="btn sm" data-act="patInvite" data-id="${p.id}">${icon('send')} ${p.user_id ? 'Reenviar link de validação' : 'Enviar link de validação'}</button>`}</dd>${p.notes ? html`<dt>Observações</dt><dd>${p.notes}</dd>` : ''}</dl></div>
     <div class="card"><h2>Consultas (${appts.length})</h2>${appts.length ? html`<div class="list">${appts.map(a => html`<a class="li" href="#/consulta/${a.id}"><span class="grow"><span class="t">${a.type_name || 'Consulta'}</span><span class="tiny muted">${fDT(a.starts_at)} · ${BRL(a.fee)}</span></span>${stPill(a)}</a>`)}</div>` : html`<p class="muted small">Nenhuma consulta.</p>`}</div>
     <div class="card"><div class="row between"><h2>Documentos e exames</h2><button class="btn sm primary" data-act="docSend" data-pid="${p.id}">${icon('up')} Enviar documento</button></div>${docs.length ? html`<div class="list">${docs.map(docRow)}</div>` : html`<p class="muted small">Nada por aqui ainda.</p>`}</div>`;
 }, { need: 'staff', nav: 'pacientes' });
@@ -200,19 +200,34 @@ act('patNew', () => modal('Cadastrar novo paciente', String(html`<form data-form
   <label class="fl">Nome completo<input class="in" name="name" required></label>
   <div class="grid g2 collapse"><label class="fl">CPF<input class="in" name="cpf" required inputmode="numeric"></label><label class="fl">Data de nascimento<input class="in" type="date" name="birth" required></label>
   <label class="fl">Celular com WhatsApp<input class="in" name="phone" required inputmode="tel"></label><label class="fl">E-mail<input class="in" type="email" name="email" required></label></div>
-  <label class="chk"><input type="checkbox" name="access" checked onchange="this.form.querySelector('#npw').classList.toggle('hidden',!this.checked)"> Criar acesso à área do paciente (para ele ver consultas, pagar e receber documentos)</label>
-  <label class="fl" id="npw">Senha inicial (mín. 8)<input class="in" name="password" value="${'Co' + Math.random().toString(36).slice(2, 8) + '!'}"></label>
-  <div class="formerr hidden"></div><button class="btn primary block">Cadastrar paciente</button></form>`)));
+  <p class="small muted">${icon('send')} Assim que você salvar, o paciente recebe um <b>link de validação</b> por e-mail, e você envia o mesmo link pelo WhatsApp com um toque. Pelo link ele confirma os dados e cria a própria senha.</p>
+  <div class="formerr hidden"></div><button class="btn primary block">Cadastrar e enviar link</button></form>`)));
 onForm('patNewSave', async d => {
   if (!cpfValid(d.cpf)) throw new Error('CPF inválido.');
   if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.');
-  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: S.clinic.id, name: d.name, cpf: d.cpf, birth_date: d.birth, phone: d.phone, email: d.email, password: d.access ? d.password : null });
+  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: S.clinic.id, name: d.name, cpf: d.cpf, birth_date: d.birth, phone: d.phone, email: d.email });
   closeModal();
-  if (d.access && r.created) {
-    modal('Paciente cadastrado', String(html`<p><b>${d.name}</b> já pode entrar na área do paciente.</p><p>E-mail: <code>${d.email}</code><br>Senha: <code>${d.password}</code></p>
-      <a class="btn primary block" target="_blank" rel="noopener" href="${waLink(d.phone, `Olá, ${d.name.split(' ')[0]}! Seu cadastro no consultório ${S.clinic.name} está pronto.\nAcesse: ${siteUrl('/m/' + S.clinic.slug + '/entrar')}\nE-mail: ${d.email}\nSenha: ${d.password}`)}">${icon('wa')} Enviar acesso pelo WhatsApp</a>
-      <a class="btn block" href="#/paciente/${r.patient_id}" data-act="closeModal">Abrir ficha</a>`));
-  } else { toast(r.linked ? 'Paciente cadastrado e ligado à conta que ele já tinha no ConsultaOn.' : 'Paciente cadastrado.', 'ok'); go('#/paciente/' + r.patient_id); }
+  inviteResult({ id: r.patient_id, name: d.name, phone: onlyDigits(d.phone), email: d.email }, r);
+});
+function inviteResult(p, r) {
+  const first = p.name.split(' ')[0];
+  const msg = r.linked
+    ? `Olá, ${first}! O consultório ${S.clinic.name} adicionou você aos pacientes. Entre com o e-mail e a senha que você já usa no ConsultaOn: ${r.link}`
+    : `Olá, ${first}! Aqui é do consultório ${S.clinic.name}. Fizemos o seu cadastro para atendimento online. Para validar e criar sua senha, acesse: ${r.link}\n(O link vale por 7 dias.)`;
+  const mail = `mailto:${p.email}?subject=${encodeURIComponent(S.clinic.name + ': valide seu cadastro no ConsultaOn')}&body=${encodeURIComponent(msg)}`;
+  modal(r.linked ? 'Paciente ligado à conta' : 'Link de validação pronto', String(html`
+    <p><b>${p.name}</b> ${r.linked ? 'já tinha conta no ConsultaOn e foi ligado ao seu consultório.' : 'foi cadastrado. Falta ele validar pelo link.'}</p>
+    <div class="list">
+      <div class="li"><span class="fi2">${icon('send')}</span><span class="grow"><span class="t">E-mail</span><span class="tiny ${r.email_sent ? 'ok-t' : 'warn-t'}">${r.email_sent ? 'enviado automaticamente para ' + p.email : 'envio automático ainda não configurado'}</span></span>${r.email_sent ? icon('check') : html`<a class="btn sm" href="${mail}">Enviar pelo meu e-mail</a>`}</div>
+      <div class="li"><span class="fi2">${icon('wa')}</span><span class="grow"><span class="t">WhatsApp</span><span class="tiny muted">${fPhone(p.phone)}</span></span><a class="btn sm accent" target="_blank" rel="noopener" href="${waLink(p.phone, msg)}">Enviar pelo WhatsApp</a></div>
+    </div>
+    <div class="pix" style="margin-top:12px"><span class="tiny" style="word-break:break-all">${r.link}</span><button class="btn sm" data-act="copy" data-text="${r.link}">${icon('copy')} Copiar</button></div>
+    <a class="btn block" href="#/paciente/${p.id}" data-act="closeModal">Abrir ficha do paciente</a>`));
+}
+act('patInvite', async el => {
+  const p = await db.one('patients', { eq: { id: el.dataset.id } });
+  const r = await db.fn('conta', { action: 'reenviar_convite', patient_id: p.id });
+  inviteResult(p, r); router();
 });
 act('patEdit', async el => {
   const p = await db.one('patients', { eq: { id: el.dataset.id } });

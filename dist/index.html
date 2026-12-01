@@ -304,6 +304,14 @@ const LS = {
   del(k) { try { localStorage.removeItem(k); } catch { } },
 };
 
+/* ---------- sessão: normal (todas as abas) ou só nesta aba (?aba=1 na tela de entrar) ---------- */
+const TAB = { on() { try { return sessionStorage.getItem('mc_tab') === '1'; } catch { return false; } } };
+const AUTH = {
+  get() { try { if (TAB.on()) { const v = sessionStorage.getItem('mc_auth'); return v ? JSON.parse(v) : null; } } catch { } return LS.get('mc_auth'); },
+  set(v) { if (TAB.on()) { try { sessionStorage.setItem('mc_auth', JSON.stringify(v)); return; } catch { } } LS.set('mc_auth', v); },
+  del() { if (TAB.on()) { try { sessionStorage.removeItem('mc_auth'); return; } catch { } } LS.del('mc_auth'); },
+};
+
 /* ---------- erros em português ---------- */
 function traduzErro(m) {
   const s = String(m || '');
@@ -319,7 +327,7 @@ function traduzErro(m) {
 /* ---------- Supabase (REST puro, sem bibliotecas) ---------- */
 const db = {
   async req(path, opt = {}, retry = true) {
-    const auth = LS.get('mc_auth');
+    const auth = AUTH.get();
     const headers = { apikey: CFG.key, 'Content-Type': 'application/json', ...(opt.headers || {}) };
     if (auth?.access_token) headers.Authorization = 'Bearer ' + auth.access_token;
     let res;
@@ -360,23 +368,23 @@ const db = {
 /* ---------- login ---------- */
 const S = { user: null, clinic: null, member: null, master: false, patients: [], ready: false };
 const Auth = {
-  save(d) { LS.set('mc_auth', { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); },
+  save(d) { AUTH.set({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); },
   async login(email, password) {
     const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
     Auth.save(d); await loadSession(true);
   },
   async refresh() {
-    const a = LS.get('mc_auth'); if (!a?.refresh_token) return false;
+    const a = AUTH.get(); if (!a?.refresh_token) return false;
     try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); Auth.save(d); return true; }
-    catch { LS.del('mc_auth'); return false; }
+    catch { AUTH.del(); return false; }
   },
-  async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } LS.del('mc_auth'); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
+  async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } AUTH.del(); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
 };
 async function loadSession(force) {
   if (S.ready && !force) return;
   S.ready = true;
-  if (!LS.get('mc_auth')) return;
-  try { S.user = await db.req('/auth/v1/user'); } catch { LS.del('mc_auth'); S.user = null; return; }
+  if (!AUTH.get()) return;
+  try { S.user = await db.req('/auth/v1/user'); } catch { AUTH.del(); S.user = null; return; }
   const [mem, adm, pats] = await Promise.all([
     db.list('clinic_members', { eq: { user_id: S.user.id } }),
     db.list('platform_admins', {}).catch(() => []),
@@ -621,11 +629,12 @@ route('/', async () => {
 
 /* ---------- entrar ---------- */
 route('/entrar', async (_, q) => {
+  if (q.get('aba') === '1') { try { if (!TAB.on()) { sessionStorage.setItem('mc_tab', '1'); S.ready = false; S.user = null; await loadSession(true); } } catch { } }
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
   if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
   return html`<div class="authbox card">
     <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
-    <h1>Entrar</h1>
+    <h1>Entrar</h1>${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
       <label class="fl">E-mail<input class="in" name="email" type="email" required autocomplete="email"></label>
@@ -816,6 +825,33 @@ onForm('patSignup', async d => {
   await loadSession(true);
   toast('Cadastro feito! Agora é só escolher o horário.', 'ok');
   go(d.volta || '#/m/' + d.slug);
+});
+
+route('/ativar/:token', async ({ token }) => {
+  let v;
+  try { v = await db.fn('conta', { action: 'ver_convite', token }); }
+  catch (e) { return html`<div class="pub"><main class="pub-main"><div class="authbox card center"><h1>Link inválido</h1><p class="muted">${e.message}</p><a class="btn" href="#/entrar">Ir para entrar</a></div></main></div>`; }
+  const c = v.clinic; applyBrand(c);
+  const box = body => pubFrame({ ...c, open: true }, html`<div class="authbox card">${body}</div>`);
+  if (v.validated) return box(html`<h1>Cadastro já validado ✅</h1><p>Seu acesso ao ${c.name} já está ativo. Entre com seu e-mail e senha.</p><a class="btn primary block" href="#/m/${c.slug}/entrar">Entrar</a>`);
+  if (v.used) return box(html`<h1>Link substituído</h1><p class="muted">O consultório enviou um link mais novo. Use a última mensagem que você recebeu por e-mail ou WhatsApp.</p>`);
+  if (v.expired) return box(html`<h1>Link vencido</h1><p class="muted">Este link valia por 7 dias. Peça ao consultório para reenviar.</p>`);
+  if (S.user) { AUTH.del(); S.user = null; S.patients = []; }
+  return box(html`<h1>Valide seu cadastro</h1>
+    <p>Olá, <b>${v.name}</b>! O ${c.name}${c.doctor_name ? ' (' + c.doctor_name + ')' : ''} fez o seu cadastro para atendimento online.</p>
+    <p class="small muted">Seu e-mail de acesso: <b>${v.email}</b>. Agora é só criar a sua senha.</p>
+    <form data-form="ativar" class="stack"><input type="hidden" name="token" value="${token}"><input type="hidden" name="slug" value="${c.slug}">
+      <label class="fl">Crie uma senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="chk"><input type="checkbox" name="lgpd" required> Confirmo meus dados e autorizo o uso deles pelo consultório para o meu atendimento, conforme a LGPD (Lei 13.709/2018).</label>
+      <div class="formerr hidden"></div><button class="btn primary lg block">Validar e entrar</button></form>`);
+}, { shell: false });
+onForm('ativar', async d => {
+  if (d.password !== d.password2) throw new Error('As senhas não conferem.');
+  const r = await db.fn('conta', { action: 'ativar', token: d.token, password: d.password, lgpd: !!d.lgpd });
+  await Auth.login(r.email, d.password);
+  toast('Cadastro validado! Bem-vindo(a).', 'ok');
+  go('#/minha-area');
 });
 
 route('/m/:slug/entrar', async ({ slug }) => {
@@ -1135,14 +1171,14 @@ route('/pacientes', async (_, q) => {
   const list = await db.list('patients', { eq: { clinic_id: S.clinic.id }, order: 'name', ...(busca ? { or: `(name.ilike.*${busca.replace(/[,()*]/g, '')}*,phone.ilike.*${onlyDigits(busca) || 'x'}*,cpf.ilike.*${onlyDigits(busca) || 'x'}*)` } : {}), limit: 300 });
   return html`<div class="pagehead"><h1>Pacientes</h1><button class="btn primary" data-act="patNew">${icon('plus')} Novo paciente</button></div>
     <div class="card"><form class="row" onsubmit="event.preventDefault();location.hash='#/pacientes?q='+encodeURIComponent(this.q.value)"><input class="in grow" name="q" placeholder="Buscar por nome, CPF ou telefone" value="${busca}"><button class="btn">${icon('search')}</button></form>
-    ${list.length ? html`<div class="list">${list.map(p => html`<a class="li" href="#/paciente/${p.id}"><span class="av">${initials(p.name)}</span><span class="grow"><span class="t">${p.name}</span><span class="tiny muted">${fPhone(p.phone)}${p.user_id ? ' · tem acesso à área do paciente' : ''}</span></span>${icon('chev')}</a>`)}</div>` : html`<div class="empty">${icon('users')}<div>${busca ? 'Nenhum paciente encontrado.' : 'Os pacientes aparecem aqui assim que agendarem pela sua página.'}</div></div>`}</div>`;
+    ${list.length ? html`<div class="list">${list.map(p => html`<a class="li" href="#/paciente/${p.id}"><span class="av">${initials(p.name)}</span><span class="grow"><span class="t">${p.name}</span><span class="tiny muted">${fPhone(p.phone)}</span></span>${p.validated_at ? '' : html`<span class="pill warn">aguardando validação</span>`}${icon('chev')}</a>`)}</div>` : html`<div class="empty">${icon('users')}<div>${busca ? 'Nenhum paciente encontrado.' : 'Os pacientes aparecem aqui assim que agendarem pela sua página.'}</div></div>`}</div>`;
 }, { need: 'staff' });
 
 route('/paciente/:id', async ({ id }) => {
   const p = await db.one('patients', { eq: { id } }); if (!p) return html`<div class="card">Paciente não encontrado.</div>`;
   const [appts, docs] = await Promise.all([db.list('appointments', { eq: { patient_id: id }, order: 'starts_at.desc' }), db.list('documents', { eq: { patient_id: id }, order: 'created_at.desc' })]);
-  return html`<div class="pagehead"><div class="row"><button class="iconbtn" data-act="back" aria-label="Voltar">${icon('back')}</button><h1>${p.name}</h1></div><div class="row"><button class="btn" data-act="patEdit" data-id="${p.id}">${icon('edit')} Editar</button>${p.user_id ? html`<button class="btn" data-act="patPw" data-id="${p.id}">${icon('lock')} Nova senha</button>` : ''}</div></div>
-    <div class="card"><dl class="dl"><dt>WhatsApp</dt><dd>${p.phone ? html`<a target="_blank" rel="noopener" href="${waLink(p.phone, '')}">${fPhone(p.phone)}</a>` : '—'}</dd><dt>E-mail</dt><dd>${p.email || '—'}</dd><dt>CPF</dt><dd>${fCPF(p.cpf) || '—'}</dd><dt>Nascimento</dt><dd>${fDate(p.birth_date) || '—'}</dd><dt>Acesso</dt><dd>${p.user_id ? 'tem conta na área do paciente' : 'sem conta (cadastrado pela equipe)'}</dd>${p.notes ? html`<dt>Observações</dt><dd>${p.notes}</dd>` : ''}</dl></div>
+  return html`<div class="pagehead"><div class="row"><button class="iconbtn" data-act="back" aria-label="Voltar">${icon('back')}</button><h1>${p.name}</h1></div><div class="row"><button class="btn" data-act="patEdit" data-id="${p.id}">${icon('edit')} Editar</button>${p.user_id && p.validated_at ? html`<button class="btn" data-act="patPw" data-id="${p.id}">${icon('lock')} Nova senha</button>` : ''}</div></div>
+    <div class="card"><dl class="dl"><dt>WhatsApp</dt><dd>${p.phone ? html`<a target="_blank" rel="noopener" href="${waLink(p.phone, '')}">${fPhone(p.phone)}</a>` : '—'}</dd><dt>E-mail</dt><dd>${p.email || '—'}</dd><dt>CPF</dt><dd>${fCPF(p.cpf) || '—'}</dd><dt>Nascimento</dt><dd>${fDate(p.birth_date) || '—'}</dd><dt>Acesso</dt><dd>${p.validated_at ? html`<span class="pill ok">${icon('check')} cadastro validado em ${fDate(p.validated_at)}</span>` : html`<span class="pill warn">aguardando validação</span> <button class="btn sm" data-act="patInvite" data-id="${p.id}">${icon('send')} ${p.user_id ? 'Reenviar link de validação' : 'Enviar link de validação'}</button>`}</dd>${p.notes ? html`<dt>Observações</dt><dd>${p.notes}</dd>` : ''}</dl></div>
     <div class="card"><h2>Consultas (${appts.length})</h2>${appts.length ? html`<div class="list">${appts.map(a => html`<a class="li" href="#/consulta/${a.id}"><span class="grow"><span class="t">${a.type_name || 'Consulta'}</span><span class="tiny muted">${fDT(a.starts_at)} · ${BRL(a.fee)}</span></span>${stPill(a)}</a>`)}</div>` : html`<p class="muted small">Nenhuma consulta.</p>`}</div>
     <div class="card"><div class="row between"><h2>Documentos e exames</h2><button class="btn sm primary" data-act="docSend" data-pid="${p.id}">${icon('up')} Enviar documento</button></div>${docs.length ? html`<div class="list">${docs.map(docRow)}</div>` : html`<p class="muted small">Nada por aqui ainda.</p>`}</div>`;
 }, { need: 'staff', nav: 'pacientes' });
@@ -1150,19 +1186,34 @@ act('patNew', () => modal('Cadastrar novo paciente', String(html`<form data-form
   <label class="fl">Nome completo<input class="in" name="name" required></label>
   <div class="grid g2 collapse"><label class="fl">CPF<input class="in" name="cpf" required inputmode="numeric"></label><label class="fl">Data de nascimento<input class="in" type="date" name="birth" required></label>
   <label class="fl">Celular com WhatsApp<input class="in" name="phone" required inputmode="tel"></label><label class="fl">E-mail<input class="in" type="email" name="email" required></label></div>
-  <label class="chk"><input type="checkbox" name="access" checked onchange="this.form.querySelector('#npw').classList.toggle('hidden',!this.checked)"> Criar acesso à área do paciente (para ele ver consultas, pagar e receber documentos)</label>
-  <label class="fl" id="npw">Senha inicial (mín. 8)<input class="in" name="password" value="${'Co' + Math.random().toString(36).slice(2, 8) + '!'}"></label>
-  <div class="formerr hidden"></div><button class="btn primary block">Cadastrar paciente</button></form>`)));
+  <p class="small muted">${icon('send')} Assim que você salvar, o paciente recebe um <b>link de validação</b> por e-mail, e você envia o mesmo link pelo WhatsApp com um toque. Pelo link ele confirma os dados e cria a própria senha.</p>
+  <div class="formerr hidden"></div><button class="btn primary block">Cadastrar e enviar link</button></form>`)));
 onForm('patNewSave', async d => {
   if (!cpfValid(d.cpf)) throw new Error('CPF inválido.');
   if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.');
-  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: S.clinic.id, name: d.name, cpf: d.cpf, birth_date: d.birth, phone: d.phone, email: d.email, password: d.access ? d.password : null });
+  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: S.clinic.id, name: d.name, cpf: d.cpf, birth_date: d.birth, phone: d.phone, email: d.email });
   closeModal();
-  if (d.access && r.created) {
-    modal('Paciente cadastrado', String(html`<p><b>${d.name}</b> já pode entrar na área do paciente.</p><p>E-mail: <code>${d.email}</code><br>Senha: <code>${d.password}</code></p>
-      <a class="btn primary block" target="_blank" rel="noopener" href="${waLink(d.phone, `Olá, ${d.name.split(' ')[0]}! Seu cadastro no consultório ${S.clinic.name} está pronto.\nAcesse: ${siteUrl('/m/' + S.clinic.slug + '/entrar')}\nE-mail: ${d.email}\nSenha: ${d.password}`)}">${icon('wa')} Enviar acesso pelo WhatsApp</a>
-      <a class="btn block" href="#/paciente/${r.patient_id}" data-act="closeModal">Abrir ficha</a>`));
-  } else { toast(r.linked ? 'Paciente cadastrado e ligado à conta que ele já tinha no ConsultaOn.' : 'Paciente cadastrado.', 'ok'); go('#/paciente/' + r.patient_id); }
+  inviteResult({ id: r.patient_id, name: d.name, phone: onlyDigits(d.phone), email: d.email }, r);
+});
+function inviteResult(p, r) {
+  const first = p.name.split(' ')[0];
+  const msg = r.linked
+    ? `Olá, ${first}! O consultório ${S.clinic.name} adicionou você aos pacientes. Entre com o e-mail e a senha que você já usa no ConsultaOn: ${r.link}`
+    : `Olá, ${first}! Aqui é do consultório ${S.clinic.name}. Fizemos o seu cadastro para atendimento online. Para validar e criar sua senha, acesse: ${r.link}\n(O link vale por 7 dias.)`;
+  const mail = `mailto:${p.email}?subject=${encodeURIComponent(S.clinic.name + ': valide seu cadastro no ConsultaOn')}&body=${encodeURIComponent(msg)}`;
+  modal(r.linked ? 'Paciente ligado à conta' : 'Link de validação pronto', String(html`
+    <p><b>${p.name}</b> ${r.linked ? 'já tinha conta no ConsultaOn e foi ligado ao seu consultório.' : 'foi cadastrado. Falta ele validar pelo link.'}</p>
+    <div class="list">
+      <div class="li"><span class="fi2">${icon('send')}</span><span class="grow"><span class="t">E-mail</span><span class="tiny ${r.email_sent ? 'ok-t' : 'warn-t'}">${r.email_sent ? 'enviado automaticamente para ' + p.email : 'envio automático ainda não configurado'}</span></span>${r.email_sent ? icon('check') : html`<a class="btn sm" href="${mail}">Enviar pelo meu e-mail</a>`}</div>
+      <div class="li"><span class="fi2">${icon('wa')}</span><span class="grow"><span class="t">WhatsApp</span><span class="tiny muted">${fPhone(p.phone)}</span></span><a class="btn sm accent" target="_blank" rel="noopener" href="${waLink(p.phone, msg)}">Enviar pelo WhatsApp</a></div>
+    </div>
+    <div class="pix" style="margin-top:12px"><span class="tiny" style="word-break:break-all">${r.link}</span><button class="btn sm" data-act="copy" data-text="${r.link}">${icon('copy')} Copiar</button></div>
+    <a class="btn block" href="#/paciente/${p.id}" data-act="closeModal">Abrir ficha do paciente</a>`));
+}
+act('patInvite', async el => {
+  const p = await db.one('patients', { eq: { id: el.dataset.id } });
+  const r = await db.fn('conta', { action: 'reenviar_convite', patient_id: p.id });
+  inviteResult(p, r); router();
 });
 act('patEdit', async el => {
   const p = await db.one('patients', { eq: { id: el.dataset.id } });
