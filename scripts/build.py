@@ -25,9 +25,21 @@ try { ICE = JSON.parse(Bun.env.ICE_SERVERS || "[]"); } catch { ICE = []; }
 // Credenciais temporárias geradas no servidor; o token nunca vai para o navegador.
 const CF_TURN_KEY_ID = (Bun.env.CF_TURN_KEY_ID || "").trim(), CF_TURN_API_TOKEN = (Bun.env.CF_TURN_API_TOKEN || "").trim();
 let turnCache = { at: 0, servers: [] };
+// TURN da Metered (plano grátis, sem cartão): METERED_DOMAIN = <app>.metered.live, METERED_API_KEY = chave da API de credenciais
+const METERED_DOMAIN = (Bun.env.METERED_DOMAIN || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""), METERED_API_KEY = (Bun.env.METERED_API_KEY || "").trim();
 async function turnServers() {
-  if (!CF_TURN_KEY_ID || !CF_TURN_API_TOKEN) return [];
   if (Date.now() - turnCache.at < 6 * 3600e3 && turnCache.servers.length) return turnCache.servers;
+  if (METERED_DOMAIN && METERED_API_KEY) {
+    try {
+      const r = await fetch(`https://${METERED_DOMAIN}/api/v1/turn/credentials?apiKey=${encodeURIComponent(METERED_API_KEY)}`, { signal: AbortSignal.timeout(5000) });
+      if (!r.ok) { console.error("TURN metered:", r.status, await r.text().catch(() => "")); return turnCache.servers; }
+      const j = await r.json();
+      const list = Array.isArray(j) ? j : Array.isArray(j.iceServers) ? j.iceServers : [];
+      turnCache = { at: Date.now(), servers: list };
+      return list;
+    } catch (e) { console.error("TURN metered:", e.message); return turnCache.servers; }
+  }
+  if (!CF_TURN_KEY_ID || !CF_TURN_API_TOKEN) return [];
   try {
     const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${CF_TURN_KEY_ID}/credentials/generate-ice-servers`, { method: "POST", headers: { Authorization: "Bearer " + CF_TURN_API_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ ttl: 86400 }), signal: AbortSignal.timeout(5000) });
     if (!r.ok) { console.error("TURN cloudflare:", r.status, await r.text().catch(() => "")); return turnCache.servers; }
