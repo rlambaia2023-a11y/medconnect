@@ -1,0 +1,35 @@
+# MedConecta
+**Conecte seu consultório ao mundo.**
+
+Plataforma de atendimento online para médicos autônomos, vendida por assinatura. Cada médico cria a conta, coloca nome, logomarca e cores, e ganha o link próprio de agendamento (`/#/m/<endereco>`). Sistema separado do PEPMH: banco, servidor e código próprios.
+
+## Módulos
+- **Apresentação** (`/#/`) para médicos, com teste grátis de 14 dias (`/#/criar-conta`).
+- **Página do médico** (`/#/m/<endereco>`): foto, apresentação, tipos de consulta com valor, horários livres, cadastro obrigatório do paciente (nome, CPF, nascimento, e-mail, senha, WhatsApp), termo de teleconsulta (Res. CFM 2.314/2022) e aceite das condições de pagamento.
+- **Área do paciente** (`/#/minha-area`): consultas, PIX, envio de comprovante (1ª/2ª parte), sala de espera, entrar na consulta, cancelar até 2 h antes, documentos do médico, envio de exames, pesquisa de atendimento (3 perguntas).
+- **Painel do médico**: início com link, checklist e "Hoje no consultório virtual" (em atendimento, sala de espera, próximas), agenda semanal com bloqueios, consulta (pagamento, anotações, documentos, status), pacientes (ficha e nova senha), financeiro (conferir comprovantes), avaliações, marca e página (logo, foto, cores, textos, endereço do link), consultas e valores, horários, regras de pagamento (50%+50%, integral ou sem antecipação; prazos; cancelamento automático), sala reserva e meu plano. Sino de avisos.
+- **Sala de vídeo própria** (`/#/sala/<id>`): WebRTC ponto a ponto, sinalização por WebSocket no próprio servidor (`/ws`), chat, microfone/câmera, trocar câmera, compartilhar tela, painel de anotações e "Finalizar consulta".
+- **Painel master** (`/#/master`, conta `mh.cuidarsaude@gmail.com`): consultórios, teste/ativo/suspenso, prorrogar, pago até, anotações e redefinir senha do médico.
+
+## Status da consulta
+Aguardando confirmação de pagamento → Confirmado (quando o consultório confirma o mínimo: 50% ou integral) → Em andamento (ao atender) → Consulta finalizada. Também: Cancelada (pelo paciente, pelo consultório ou automática por falta de comprovante) e Faltou.
+
+## Arquitetura
+- Front-end em JavaScript puro (`src/`), `python3 scripts/build.py` gera um único servidor Bun em `dist/index.tsx`.
+- Banco/login/arquivos: Supabase, projeto `medconecta` (`vfmejfpkmmthswqbvhst`, sa-east-1). Migrações em `supabase/migrations`, função `conta` (cadastro já confirmado e troca de senha) em `supabase/functions/conta`.
+- Rotina a cada minuto (pg_cron `medconecta_auto_jobs`): cancela consultas sem comprovante no prazo e encerra atendimentos esquecidos.
+- Hospedagem: Railway (Dockerfile).
+
+## Variáveis de ambiente (Railway)
+- `SUPABASE_URL=https://vfmejfpkmmthswqbvhst.supabase.co`
+- `SUPABASE_KEY` = chave publicável do projeto
+- `ICE_SERVERS` (opcional) = JSON com servidores TURN, ex.: `[{"urls":"stun:stun.l.google.com:19302"},{"urls":"turn:relay.exemplo.com:3478","username":"u","credential":"s"}]`. Sem TURN a chamada funciona na maioria das redes; redes muito fechadas (algumas operadoras/empresas) precisam de TURN.
+- `CANONICAL_HOST` (opcional) = domínio próprio.
+
+## Desenvolvimento
+```bash
+python3 scripts/build.py
+SUPABASE_URL=... SUPABASE_KEY=... PORT=4173 bun dist/index.tsx
+```
+
+Ideia e Criação: HarrisonCosta@2026

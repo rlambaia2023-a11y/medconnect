@@ -1,0 +1,277 @@
+/* ===== MedConecta · núcleo: utilitários, dados, login, roteador ===== */
+'use strict';
+const CFG = window.MC_CONFIG || { url: '', key: '', ice: [] };
+
+/* ---------- HTML seguro ---------- */
+class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
+const raw = s => new Raw(String(s ?? ''));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fv = v => v instanceof Raw ? v.s : Array.isArray(v) ? v.map(fv).join('') : (v === null || v === undefined || v === false) ? '' : esc(v);
+function html(strings, ...vals) { let o = ''; strings.forEach((s, i) => { o += s; if (i < vals.length) o += fv(vals[i]); }); return new Raw(o); }
+
+/* ---------- ícones ---------- */
+const IC = {
+  home: 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z', cal: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4', users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', money: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01',
+  video: 'M15 10l5-3v10l-5-3zM3 6h12v12H3z', star: 'M12 2l3 7 7 .6-5.4 4.7 1.7 7L12 17.6 5.7 21.3l1.7-7L2 9.6 9 9z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  brush: 'M18.4 2.6a2 2 0 0 1 3 3L11 16l-4 1 1-4zM7 17c-2 0-4 1.5-4 4 2 0 4-.5 5-2', tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01', card: 'M2 5h20v14H2zM2 10h20M6 15h4',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15l1.6 2.8-2.2 2.2-2.8-1.6-1.5.8-.8 3h-3.1l-.8-3-1.5-.8-2.8 1.6-2.2-2.2L4.6 15l-.6-1.5-3-.8v-3.1l3-.8.6-1.5L3 4.6 5.2 2.4 8 4l1.5-.6.8-3h3.1l.8 3 1.5.6 2.8-1.6 2.2 2.2L19.4 8l.6 1.5 3 .8v3.1l-3 .8z',
+  bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0', menu: 'M3 6h18M3 12h18M3 18h18', x: 'M18 6 6 18M6 6l12 12', plus: 'M12 5v14M5 12h14',
+  back: 'M19 12H5M12 19l-7-7 7-7', chev: 'M9 18l6-6-6-6', chevl: 'M15 18l-6-6 6-6', check: 'M20 6 9 17l-5-5', file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6',
+  up: 'M12 19V5M5 12l7-7 7 7', down: 'M12 3v12M7 10l5 5 5-5M5 21h14', trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z',
+  link: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  wa: 'M3 21l1.7-5A9 9 0 1 1 8 19.3zM9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z', logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3', micoff: 'M3 3l18 18M9 9v3a3 3 0 0 0 5 2.2M15 9.3V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3',
+  cam: 'M15 10l5-3v10l-5-3zM3 6h12v12H3z', camoff: 'M3 3l18 18M15 10l5-3v10l-5-3M10 6h5v5M3 6v12h12', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z',
+  screen: 'M2 4h20v13H2zM8 21h8M12 17v4', flip: 'M3 7h13l-3-3M21 17H8l3 3', chat: 'M21 12a8 8 0 0 1-11.8 7L3 21l2-5.6A8 8 0 1 1 21 12z', send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+  globe: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20', search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', note: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', ext: 'M14 3h7v7M21 3l-9 9M19 14v7H3V5h7',
+};
+const icon = (n, cls = '') => raw(`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n] || IC.file}"/></svg>`);
+const LOGO_MARK = () => raw(`<img class="mk" src="/icon.svg" alt="">`);
+
+/* ---------- formatação ---------- */
+const BRL = n => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const pad = n => String(n).padStart(2, '0');
+const toDate = v => v instanceof Date ? v : new Date(v);
+const ymd = d => { d = toDate(d); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const parseYmd = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const fDate = v => { if (!v) return ''; const d = String(v).length === 10 ? parseYmd(v) : toDate(v); return d.toLocaleDateString('pt-BR'); };
+const fTime = v => { const d = toDate(v); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fDT = v => `${fDate(v)} às ${fTime(v)}`;
+const WD = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const WDS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const fLong = d => { d = toDate(d); return `${WD[d.getDay()]}, ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })}`; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const startOfDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const onlyDigits = s => String(s || '').replace(/\D/g, '');
+const fPhone = p => { const d = onlyDigits(p).replace(/^55(?=\d{10,11}$)/, ''); if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`; return p || ''; };
+const fCPF = c => { const d = onlyDigits(c); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : (c || ''); };
+const cpfValid = c => { const d = onlyDigits(c); if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false; const calc = n => { let s = 0; for (let i = 0; i < n; i++) s += +d[i] * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return calc(9) === +d[9] && calc(10) === +d[10]; };
+const waLink = (phone, text) => { let p = onlyDigits(phone); if (p && p.length <= 11) p = '55' + p; return `https://wa.me/${p}?text=${encodeURIComponent(text || '')}`; };
+const initials = n => String(n || '?').trim().split(/\s+/).filter(w => !/^(dr|dra|de|da|do|das|dos|e)\.?$/i.test(w)).map(w => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('').toUpperCase() || '?';
+const uid = () => crypto.randomUUID();
+const sum = (arr, f) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+const siteUrl = p => location.origin + '/#' + p;
+
+/* ---------- armazenamento local ---------- */
+const LS = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } },
+  del(k) { try { localStorage.removeItem(k); } catch { } },
+};
+
+/* ---------- erros em português ---------- */
+function traduzErro(m) {
+  const s = String(m || '');
+  if (/Invalid login credentials/i.test(s)) return 'E-mail ou senha incorretos.';
+  if (/Email not confirmed/i.test(s)) return 'E-mail ainda não confirmado.';
+  if (/JWT expired|invalid JWT/i.test(s)) return 'Sua sessão expirou. Entre de novo.';
+  if (/row-level security|permission denied/i.test(s)) return 'Você não tem permissão para isso.';
+  if (/duplicate key/i.test(s)) return 'Esse registro já existe.';
+  if (/Failed to fetch|NetworkError/i.test(s)) return 'Sem conexão com a internet.';
+  return s;
+}
+
+/* ---------- Supabase (REST puro, sem bibliotecas) ---------- */
+const db = {
+  async req(path, opt = {}, retry = true) {
+    const auth = LS.get('mc_auth');
+    const headers = { apikey: CFG.key, 'Content-Type': 'application/json', ...(opt.headers || {}) };
+    if (auth?.access_token) headers.Authorization = 'Bearer ' + auth.access_token;
+    let res;
+    try { res = await fetch(CFG.url + path, { method: opt.method || 'GET', headers, body: opt.rawBody || (opt.body !== undefined ? JSON.stringify(opt.body) : undefined) }); }
+    catch { throw new Error('Sem conexão com a internet.'); }
+    if (res.status === 401 && retry && auth?.refresh_token && !path.startsWith('/auth/')) { if (await Auth.refresh()) return db.req(path, opt, false); }
+    const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+    if (!res.ok) { const err = new Error(traduzErro(data?.error || data?.msg || data?.message || data?.error_description || ('Erro ' + res.status))); err.status = res.status; throw err; }
+    return data;
+  },
+  qs(q = {}) {
+    const p = new URLSearchParams(); p.set('select', q.select || '*');
+    const add = (op, obj) => Object.entries(obj || {}).forEach(([k, v]) => p.append(k, `${op}.${v}`));
+    add('eq', q.eq); add('neq', q.neq); add('gte', q.gte); add('lte', q.lte); add('lt', q.lt); add('gt', q.gt); add('ilike', q.ilike);
+    Object.entries(q.in || {}).forEach(([k, v]) => p.append(k, `in.(${v.join(',')})`));
+    Object.entries(q.is || {}).forEach(([k, v]) => p.append(k, `is.${v}`));
+    if (q.or) p.set('or', q.or);
+    if (q.order) p.set('order', q.order); if (q.limit) p.set('limit', q.limit);
+    return p.toString();
+  },
+  list: (t, q) => db.req(`/rest/v1/${t}?${db.qs(q)}`),
+  async one(t, q) { const r = await db.list(t, { ...q, limit: 1 }); return r[0] || null; },
+  async insert(t, row) { const r = await db.req(`/rest/v1/${t}`, { method: 'POST', body: row, headers: { Prefer: 'return=representation' } }); return Array.isArray(row) ? r : r[0]; },
+  async upsert(t, row, onConflict) { const r = await db.req(`/rest/v1/${t}${onConflict ? '?on_conflict=' + onConflict : ''}`, { method: 'POST', body: row, headers: { Prefer: 'return=representation,resolution=merge-duplicates' } }); return r[0]; },
+  async update(t, eq, patch) { const r = await db.req(`/rest/v1/${t}?${db.qs({ eq })}`, { method: 'PATCH', body: patch, headers: { Prefer: 'return=representation' } }); return r[0]; },
+  remove: (t, eq) => db.req(`/rest/v1/${t}?${db.qs({ eq })}`, { method: 'DELETE' }),
+  rpc: (fn, args = {}) => db.req(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args }),
+  fn: (name, body) => db.req(`/functions/v1/${name}`, { method: 'POST', body }),
+  async upload(bucket, path, file) {
+    await db.req(`/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'POST', rawBody: file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'true' } });
+    return path;
+  },
+  async signed(path, sec = 3600) { const r = await db.req(`/storage/v1/object/sign/arquivos/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'POST', body: { expiresIn: sec } }); return CFG.url + '/storage/v1' + r.signedURL; },
+  async delFile(bucket, path) { try { await db.req(`/storage/v1/object/${bucket}`, { method: 'DELETE', body: { prefixes: [path] } }); } catch { } },
+  publicUrl: path => path ? `${CFG.url}/storage/v1/object/public/marcas/${path}` : '',
+};
+
+/* ---------- login ---------- */
+const S = { user: null, clinic: null, member: null, master: false, patients: [], ready: false };
+const Auth = {
+  save(d) { LS.set('mc_auth', { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); },
+  async login(email, password) {
+    const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
+    Auth.save(d); await loadSession(true);
+  },
+  async refresh() {
+    const a = LS.get('mc_auth'); if (!a?.refresh_token) return false;
+    try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); Auth.save(d); return true; }
+    catch { LS.del('mc_auth'); return false; }
+  },
+  async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } LS.del('mc_auth'); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
+};
+async function loadSession(force) {
+  if (S.ready && !force) return;
+  S.ready = true;
+  if (!LS.get('mc_auth')) return;
+  try { S.user = await db.req('/auth/v1/user'); } catch { LS.del('mc_auth'); S.user = null; return; }
+  const [mem, adm, pats] = await Promise.all([
+    db.list('clinic_members', { eq: { user_id: S.user.id } }),
+    db.list('platform_admins', {}).catch(() => []),
+    db.list('patients', { eq: { user_id: S.user.id }, select: 'id,clinic_id,name,cpf,birth_date,phone,email' }),
+  ]);
+  S.master = adm.length > 0; S.member = mem[0] || null; S.patients = pats;
+  S.clinic = S.member ? await db.one('clinics', { eq: { id: S.member.clinic_id } }) : null;
+  S.pclinic = !S.member && pats.length ? await db.one('clinics', { eq: { id: pats[0].clinic_id } }).catch(() => null) : null;
+  applyBrand(S.clinic || S.pclinic);
+}
+const isStaff = () => !!S.member;
+const isPatient = () => !!S.user && !S.member;
+
+/* ---------- marca do consultório (cores e logo) ---------- */
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
+function applyBrand(c) {
+  const r = document.documentElement.style;
+  const p = c?.color_primary || '#6A1B55', a = c?.color_accent || '#C2457A';
+  r.setProperty('--brand', p); r.setProperty('--brand-600', shade(p, -0.18)); r.setProperty('--brand-50', shade(p, 0.92)); r.setProperty('--brand-100', shade(p, 0.82));
+  r.setProperty('--accent', a); r.setProperty('--accent-50', shade(a, 0.9));
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', p);
+}
+
+/* ---------- roteador ---------- */
+const ROUTES = [];
+function route(pattern, fn, opts = {}) { const keys = []; const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$'); ROUTES.push({ re, keys, fn, opts }); }
+const go = h => { if (location.hash === h) router(); else location.hash = h; };
+const AFTER = [];
+const after = f => AFTER.push(f);
+let ROUTE_SEQ = 0;
+async function router() {
+  const seq = ++ROUTE_SEQ;
+  const [path, qs] = (location.hash.slice(1) || '/').split('?');
+  const q = new URLSearchParams(qs || '');
+  await loadSession();
+  let m = null, r = null;
+  for (const x of ROUTES) { m = path.match(x.re); if (m) { r = x; break; } }
+  if (!r) { go(S.user ? homeOf() : '#/'); return; }
+  const params = {}; r.keys.forEach((k, i) => params[k] = decodeURIComponent(m[i + 1]));
+  if (r.opts.need === 'staff' && !isStaff()) { go(S.user ? homeOf() : '#/entrar'); return; }
+  if (r.opts.need === 'master' && !S.master) { go(S.user ? homeOf() : '#/entrar'); return; }
+  if (r.opts.need === 'user' && !S.user) { go('#/entrar?volta=' + encodeURIComponent(location.hash)); return; }
+  AFTER.length = 0; closeModal(true); window.__leave?.();
+  const app = document.getElementById('app');
+  if (!app.innerHTML) app.innerHTML = '<div class="loading"><span class="spin"></span></div>';
+  let body;
+  try { body = await r.fn(params, q); }
+  catch (e) { console.error(e); body = html`<div class="card"><h2>Não deu para abrir esta página</h2><p class="muted">${e.message}</p><button class="btn" data-act="reload">Tentar de novo</button></div>`; }
+  if (seq !== ROUTE_SEQ) return;
+  if (r.opts.shell === false) app.innerHTML = String(body);
+  else app.innerHTML = String(shell(body, r.opts.nav || path));
+  window.scrollTo(0, 0);
+  AFTER.splice(0).forEach(f => { try { f(); } catch (e) { console.error(e); } });
+}
+function homeOf() { return S.master && !S.member ? '#/master' : isStaff() ? '#/painel' : '#/minha-area'; }
+
+/* ---------- eventos delegados ---------- */
+const ACTS = {}, FORMS = {};
+const act = (n, f) => ACTS[n] = f;
+const onForm = (n, f) => FORMS[n] = f;
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const f = ACTS[el.dataset.act]; if (!f) return;
+  e.preventDefault();
+  if (el.dataset.busy) return; el.dataset.busy = '1'; el.classList.add('busy');
+  try { await f(el, e); } catch (err) { console.error(err); toast(err.message || String(err), 'bad'); }
+  finally { delete el.dataset.busy; el.classList.remove('busy'); }
+});
+document.addEventListener('submit', async e => {
+  const form = e.target.closest('form[data-form]'); if (!form) return;
+  e.preventDefault();
+  const f = FORMS[form.dataset.form]; if (!f) return;
+  const data = Object.fromEntries(new FormData(form).entries());
+  form.querySelectorAll('input[type=checkbox]').forEach(c => { data[c.name] = c.checked; });
+  const btn = form.querySelector('[type=submit],button:not([type])');
+  if (form.dataset.busy) return; form.dataset.busy = '1'; btn?.classList.add('busy');
+  try { await f(data, form); } catch (err) { console.error(err); const box = form.querySelector('.formerr'); if (box) { box.textContent = err.message; box.classList.remove('hidden'); } else toast(err.message, 'bad'); }
+  finally { delete form.dataset.busy; btn?.classList.remove('busy'); }
+});
+act('reload', () => router());
+act('back', () => history.back());
+act('logout', () => Auth.logout());
+act('copy', async el => { await navigator.clipboard.writeText(el.dataset.text); toast('Copiado!', 'ok'); });
+act('menu', () => document.body.classList.toggle('menu-open'));
+window.addEventListener('hashchange', () => { document.body.classList.remove('menu-open'); router(); });
+
+/* ---------- toast e modal ---------- */
+function toast(msg, kind = '') {
+  const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg;
+  document.getElementById('toasts').appendChild(t); setTimeout(() => t.classList.add('out'), 4200); setTimeout(() => t.remove(), 4700);
+}
+function modal(title, body, { wide = false } = {}) {
+  closeModal(true);
+  const m = document.createElement('div'); m.id = 'modal'; m.className = 'modal-wrap';
+  m.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true"><div class="modal-h"><h2>${esc(title)}</h2><button class="iconbtn" data-act="closeModal" aria-label="Fechar">${icon('x')}</button></div><div class="modal-b">${body}</div></div>`;
+  m.addEventListener('click', e => { if (e.target === m) closeModal(); });
+  document.body.appendChild(m); document.body.classList.add('noscroll');
+  setTimeout(() => m.querySelector('input:not([type=hidden]),select,textarea')?.focus(), 50);
+  return m;
+}
+function closeModal(silent) { document.getElementById('modal')?.remove(); document.body.classList.remove('noscroll'); }
+act('closeModal', () => closeModal());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+function confirmBox(text, okLabel = 'Confirmar', danger = false) {
+  return new Promise(res => {
+    const m = modal('Confirmar', `<p>${esc(text)}</p><div class="row end"><button class="btn" data-x="0">Voltar</button><button class="btn ${danger ? 'danger' : 'primary'}" data-x="1">${esc(okLabel)}</button></div>`);
+    m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { closeModal(); res(b.dataset.x === '1'); });
+    m.querySelector('[data-act=closeModal]').onclick = () => { closeModal(); res(false); };
+  });
+}
+function askText(title, label, { value = '', type = 'text', ok = 'Salvar' } = {}) {
+  return new Promise(res => {
+    const m = modal(title, `<label class="fl">${esc(label)}<input class="in" id="askv" type="${type}" value="${esc(value)}"></label><div class="row end"><button class="btn" data-x="0">Voltar</button><button class="btn primary" data-x="1">${esc(ok)}</button></div>`);
+    m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const v = m.querySelector('#askv').value; closeModal(); res(b.dataset.x === '1' ? v : null); });
+    m.querySelector('#askv').onkeydown = e => { if (e.key === 'Enter') { const v = e.target.value; closeModal(); res(v); } };
+  });
+}
+function pickFile(accept = 'image/*,application/pdf') {
+  return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); });
+}
+const fileExt = f => (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
+function checkFile(f, maxMb = 15) { if (!f) return false; if (f.size > maxMb * 1048576) { toast(`Arquivo muito grande (máximo ${maxMb} MB).`, 'bad'); return false; } return true; }
+act('openFile', async el => { const w = window.open('', '_blank'); try { const u = await db.signed(el.dataset.path); if (w) w.location = u; else location.href = u; } catch (e) { w?.close(); throw e; } });
+
+/* ---------- status ---------- */
+const ST = {
+  aguardando_pagamento: ['Aguardando confirmação de pagamento', 'warn'], confirmado: ['Confirmado', 'ok'], em_atendimento: ['Em andamento', 'accent'],
+  finalizada: ['Consulta finalizada', 'gray'], cancelado: ['Cancelada', 'bad'], faltou: ['Faltou', 'bad'],
+};
+const stPill = a => html`<span class="pill ${ST[a.status]?.[1] || ''}">${ST[a.status]?.[0] || a.status}</span>`;
+const depositOf = a => a.pay_mode === 'integral' ? Number(a.fee) : a.pay_mode === 'metade' ? Math.round(Number(a.fee) * 50) / 100 : 0;
+const PAYMODE = { nenhum: 'Sem pagamento antecipado', integral: 'Pagamento integral antecipado', metade: '50% + 50% antecipados' };
+function payRules(c, fee) {
+  if (!fee || c.pay_mode === 'nenhum') return [];
+  const r = [];
+  if (c.pay_mode === 'integral') r.push(`Pagamento de ${BRL(fee)} até ${c.first_due_hours} h antes da consulta, com o comprovante anexado na sua área.`);
+  else { r.push(`50% (${BRL(fee / 2)}) até ${c.first_due_hours} h antes da consulta, com o comprovante anexado na sua área.`); r.push(`Os outros 50% (${BRL(fee / 2)}) até ${c.second_due_min} min antes, também com comprovante.`); }
+  if (c.auto_cancel) r.push(`Sem os comprovantes, a consulta é cancelada automaticamente ${c.auto_cancel_min} min antes do horário.`);
+  return r;
+}
+const TERMO = c => `Declaro que fui informado(a) de que a teleconsulta é um atendimento médico a distância, realizado por videochamada, conforme a Resolução CFM nº 2.314/2022. Sei que o(a) médico(a) ${c.doctor_name} pode, a qualquer momento, indicar atendimento presencial se julgar necessário; que devo estar em local reservado, com boa conexão; que a consulta não é gravada; e que meus dados são tratados com sigilo, conforme a LGPD (Lei 13.709/2018).`;

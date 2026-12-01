@@ -1,0 +1,1409 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MedConecta · Conecte seu consultório ao mundo</title>
+<meta name="description" content="Consultório online completo para médicos: agendamento com a sua marca, pagamento antecipado, sala de espera e teleconsulta por vídeo.">
+<meta name="theme-color" content="#6A1B55">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>:root{
+  --brand:#6A1B55; --brand-600:#57164a; --brand-50:#f6eef3; --brand-100:#ecdae5;
+  --accent:#C2457A; --accent-50:#f9ecf1;
+  --ink:#1d1424; --ink-2:#4d4255; --ink-3:#86798d;
+  --line:#ebe4ec; --bg:#faf7fa; --card:#fff;
+  --ok:#14804a; --ok-50:#e6f4ec; --warn:#a96200; --warn-50:#fdf3e1; --bad:#c42b2b; --bad-50:#fcebeb;
+  --r:14px; --shadow:0 1px 2px rgba(40,10,40,.05),0 2px 8px rgba(40,10,40,.05);
+  --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+body.noscroll{overflow:hidden}
+a{color:var(--brand);text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.01em}
+h1{font-size:1.45rem;font-weight:800} h2{font-size:1.12rem;font-weight:700} h3{font-size:1rem;font-weight:700}
+p{margin:.5em 0}
+.muted{color:var(--ink-3)} .small{font-size:.86rem} .tiny{font-size:.76rem} .center{text-align:center}
+.hidden{display:none!important} .strike{text-decoration:line-through}
+.ok-t{color:var(--ok)} .warn-t{color:var(--warn)} .acc{color:var(--accent)}
+.icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-4px}
+.loading{display:grid;place-items:center;min-height:60vh}
+.spin{width:34px;height:34px;border:3px solid var(--brand-100);border-top-color:var(--brand);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* topo e menu */
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;height:60px;padding:0 16px;background:#fff;border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;min-width:0}
+.logo .mk{width:34px;height:34px;border-radius:10px}
+.logo .word{font-size:1.18rem;letter-spacing:-.02em} .logo .word b{color:#5A1749;font-weight:800} .logo .word i{font-style:normal;color:#C2457A;font-weight:800}
+.clogo{height:38px;max-width:150px;object-fit:contain}
+.cname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.cmark{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--brand);color:#fff;font-weight:800;font-size:.85rem;flex:none}
+.cmark.sm{width:32px;height:32px;font-size:.75rem} .cmark.big{width:84px;height:84px;font-size:1.6rem;border-radius:22px}
+.sp{flex:1}
+.iconbtn{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;border:0;border-radius:11px;background:transparent;color:inherit;cursor:pointer}
+.iconbtn:hover{background:var(--brand-50)}
+.iconbtn .dot,.dot{position:absolute;top:5px;right:5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--accent);color:#fff;font-size:.65rem;font-weight:700;display:grid;place-items:center}
+.banner{padding:10px 16px;text-align:center;font-size:.88rem} .banner.bad{background:var(--bad-50);color:var(--bad)} .banner a{font-weight:700;color:inherit;text-decoration:underline}
+.shell{display:flex;min-height:calc(100vh - 60px - 50px)}
+.shell.noside main{margin:0 auto;max-width:860px}
+.side{width:244px;flex:none;background:#fff;border-right:1px solid var(--line);padding:12px 10px 30px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto}
+.side a{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:1px 0;border-radius:11px;color:var(--ink-2);font-weight:600;font-size:.93rem}
+.side a .icon{color:var(--brand)} .side a:hover{background:var(--brand-50)}
+.side a.on{background:var(--brand);color:#fff} .side a.on .icon{color:#fff}
+.side .label{font-size:.68rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3);padding:14px 12px 4px;font-weight:800}
+.side .sep{height:1px;background:var(--line);margin:10px 6px}
+.powered{display:flex;align-items:center;gap:6px;font-size:.72rem;color:var(--ink-3);padding:14px 12px 0;font-weight:700} .powered .mk{width:18px;height:18px;border-radius:5px}
+main{flex:1;min-width:0;padding:22px 22px 50px;max-width:1160px}
+.foot{text-align:center;font-size:.75rem;color:var(--ink-3);padding:16px 10px 22px}
+.foot .mk{width:14px;height:14px;border-radius:4px;vertical-align:-2px}
+.scrim{display:none}
+@media (max-width:900px){
+  .side{position:fixed;left:0;top:60px;z-index:40;transform:translateX(-103%);transition:transform .2s;box-shadow:8px 0 30px rgba(0,0,0,.12)}
+  body.menu-open .side{transform:none}
+  body.menu-open .scrim{display:block;position:fixed;inset:60px 0 0 0;background:rgba(20,5,20,.35);z-index:35}
+  main{padding:16px 14px 80px} .hide-m{display:none!important}
+}
+@media (min-width:901px){.only-m{display:none!important}}
+
+/* cartões e grade */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+.card+.card,.card+.sect,.grid+.card,.card+.grid{margin-top:14px}
+.card.hi{background:linear-gradient(135deg,var(--brand-50),#fff);border-color:var(--brand-100)}
+.grid{display:grid;gap:14px} .g2{grid-template-columns:repeat(2,minmax(0,1fr))} .g3{grid-template-columns:repeat(3,minmax(0,1fr))} .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.span2{grid-column:1/-1}
+@media (max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))} .g3.collapse,.g2.collapse{grid-template-columns:1fr}}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap} .row.end{justify-content:flex-end} .between{justify-content:space-between} .grow{flex:1;min-width:0}
+.stack>*+*{margin-top:12px}
+.pagehead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.sect{margin:22px 0 10px;font-size:1.05rem}
+.sub{margin:14px 0 4px;font-size:.85rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
+.kpi .l{font-size:.78rem;color:var(--ink-3);font-weight:600} .kpi .v{font-size:1.7rem;font-weight:800;margin-top:2px;color:var(--brand)}
+a.card{color:inherit} a.card:hover{border-color:var(--brand-100)}
+.empty{display:grid;place-items:center;gap:8px;padding:26px 10px;color:var(--ink-3);text-align:center} .empty .icon{width:34px;height:34px;color:var(--brand-100)}
+.dl{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:10px 0 14px} .dl dt{color:var(--ink-3);font-size:.85rem} .dl dd{margin:0}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+code{background:var(--brand-50);padding:2px 6px;border-radius:6px;font-weight:700}
+
+/* listas */
+.list{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);color:inherit;flex-wrap:wrap}
+.li:last-child{border-bottom:0} a.li:hover{background:var(--brand-50);border-radius:10px}
+.li .t{display:block;font-weight:700;color:var(--ink)} .li .tiny{display:block}
+.li.unread{background:var(--accent-50);border-radius:10px} .li.blk{background:#f4f1f5;border-radius:10px;padding:6px 10px}
+.list.tight .li{padding:6px 0}
+.tm{width:48px;color:var(--brand)}
+.av{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--brand-50);color:var(--brand);font-weight:800;font-size:.8rem;flex:none}
+.fi2{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--brand-50);color:var(--brand);flex:none}
+.ck{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);color:transparent} .ck .icon{width:14px;height:14px} .ck.on{background:var(--ok);border-color:var(--ok);color:#fff}
+
+/* botões e campos */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 15px;border-radius:11px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:.9rem;cursor:pointer;white-space:nowrap;text-decoration:none;transition:filter .15s,background .15s}
+.btn:hover{background:var(--brand-50)} .btn .icon{width:18px;height:18px}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff} .btn.primary:hover{background:var(--brand-600)}
+.btn.accent{background:var(--accent);border-color:var(--accent);color:#fff} .btn.accent:hover{filter:brightness(.93)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff} .btn.danger{background:#fff;border-color:#f0c4c4;color:var(--bad)} .btn.danger:hover{background:var(--bad-50)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--brand)} .btn.ghost2{background:transparent}
+.btn.sm{padding:6px 11px;font-size:.82rem;border-radius:9px} .btn.lg{padding:13px 22px;font-size:1rem;border-radius:13px} .btn.block{width:100%}
+.btn.disabled{pointer-events:none;opacity:.4} .btn.busy,.busy{opacity:.6;pointer-events:none}
+.in{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;outline:none;transition:border .15s,box-shadow .15s}
+.in:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-50)}
+textarea.in{resize:vertical}
+.fl{display:flex;flex-direction:column;gap:5px;font-size:.84rem;font-weight:600;color:var(--ink-2)}
+.chk{display:flex;align-items:flex-start;gap:9px;font-size:.88rem;cursor:pointer} .chk input{margin-top:3px;width:17px;height:17px;accent-color:var(--brand);flex:none}
+input[type=color]{width:70px;height:42px;border:1px solid var(--line);border-radius:10px;padding:3px;background:#fff;cursor:pointer}
+.formerr{background:var(--bad-50);color:var(--bad);padding:9px 12px;border-radius:10px;font-size:.86rem;font-weight:600}
+.slugin{display:flex;align-items:center;gap:4px} .slugin span{white-space:nowrap;color:var(--ink-3)}
+
+/* etiquetas */
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:.74rem;font-weight:700;background:#f1edf2;color:var(--ink-2);white-space:nowrap}
+.pill .icon{width:14px;height:14px}
+.pill.ok{background:var(--ok-50);color:var(--ok)} .pill.warn{background:var(--warn-50);color:var(--warn)} .pill.bad{background:var(--bad-50);color:var(--bad)} .pill.accent{background:var(--accent-50);color:var(--accent)} .pill.gray{background:#efeff1;color:#666}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:99px;background:var(--brand-50);color:var(--brand);font-weight:700;font-size:.85rem}
+.chip .x{border:0;background:#fff;color:var(--brand);width:20px;height:20px;border-radius:50%;cursor:pointer;line-height:1}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px} .seg a{padding:6px 12px;border-radius:99px;background:#f3eff4;color:var(--ink-2);font-size:.82rem;font-weight:700} .seg a.on{background:var(--brand);color:#fff}
+
+/* modal e aviso */
+.modal-wrap{position:fixed;inset:0;z-index:80;background:rgba(25,8,25,.45);display:grid;place-items:center;padding:16px;animation:fd .15s}
+@keyframes fd{from{opacity:0}}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:480px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal.wide{max-width:720px}
+.modal-h{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 6px 20px} .modal-b{padding:6px 20px 20px;overflow-y:auto}
+@media (max-width:600px){.modal-wrap{place-items:end center;padding:0} .modal{border-radius:18px 18px 0 0;max-height:94vh}}
+#toasts{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,440px)}
+.toast{background:#2a1530;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .4s,transform .4s}
+.toast.ok{background:var(--ok)} .toast.bad{background:var(--bad)} .toast.out{opacity:0;transform:translateY(8px)}
+
+/* login */
+.authbox{max-width:430px;margin:28px auto} .authbox.wide{max-width:720px} .authbox h1{margin:10px 0 14px}
+.authlogo{height:62px;max-width:100%}
+
+/* apresentação */
+.landing{background:radial-gradient(1200px 500px at 85% -10%,#f3dbe8 0,transparent 60%),radial-gradient(900px 400px at -10% 10%,#efe3f1 0,transparent 55%),var(--bg)}
+.lp-top{display:flex;align-items:center;gap:10px;padding:16px 22px;max-width:1180px;margin:0 auto}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;max-width:1180px;margin:0 auto;padding:40px 22px 30px}
+.hero h1{font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.05;letter-spacing:-.03em;color:#4A1240;margin:14px 0}
+.hero p{font-size:1.08rem;color:var(--ink-2);max-width:560px}
+.kicker{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--brand-100);padding:6px 12px;border-radius:99px;font-weight:700;font-size:.8rem;color:var(--accent)}
+.mock{background:#fff;border-radius:22px;box-shadow:0 30px 70px rgba(90,23,73,.18);padding:16px;border:1px solid var(--line);transform:rotate(1.5deg)}
+.mock-h{display:flex;gap:10px;align-items:center;margin-bottom:12px} .mock-h small{display:block;color:var(--ink-3);font-size:.75rem}
+.mock-video{position:relative;aspect-ratio:4/3;border-radius:16px;background:linear-gradient(160deg,#5A1749,#2b0b26);display:grid;place-items:center;overflow:hidden}
+.mv-remote .icon{width:90px;height:90px;color:rgba(255,255,255,.35);stroke-width:1.3}
+.mv-self{position:absolute;right:12px;top:12px;width:26%;aspect-ratio:3/4;border-radius:10px;background:linear-gradient(160deg,#C2457A,#8E2A6E);border:2px solid #fff}
+.mv-bar{position:absolute;bottom:12px;display:flex;gap:10px} .mv-bar span{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff} .mv-bar .end{background:#e0384b}
+.mock-row{display:flex;gap:10px;align-items:center;margin-top:12px}
+.feats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:1180px;margin:20px auto;padding:0 22px}
+.feat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px} .feat p{font-size:.9rem;color:var(--ink-2);margin-bottom:0} .feat h3{margin-top:10px}
+.fi{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--brand-50);color:var(--brand)}
+.how{max-width:900px;margin:40px auto;padding:0 22px;text-align:center} .how ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s;text-align:left;margin:20px 0 24px}
+.how li{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;counter-increment:s} .how li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;margin-bottom:8px}
+.how li b{display:block} .how li span{font-size:.9rem;color:var(--ink-2)}
+@media (max-width:900px){.hero{grid-template-columns:1fr;padding-top:20px} .hero-v{display:none} .feats{grid-template-columns:1fr 1fr} .how ol{grid-template-columns:1fr}}
+@media (max-width:560px){.feats{grid-template-columns:1fr}}
+
+/* página pública do médico */
+.pub{min-height:100vh;background:linear-gradient(180deg,var(--brand-50),var(--bg) 320px)}
+.pub-top{display:flex;align-items:center;gap:10px;padding:12px 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.pub-main{max-width:860px;margin:0 auto;padding:20px 14px 40px}
+.doc{display:flex;gap:18px;align-items:flex-start}
+.docphoto{width:96px;height:96px;border-radius:50%;object-fit:cover;flex:none;border:3px solid #fff;box-shadow:var(--shadow)}
+.docphoto.ph{display:grid;place-items:center;background:var(--brand);color:#fff;font-weight:800;font-size:1.8rem}
+.bio{white-space:pre-line;color:var(--ink-2)}
+@media (max-width:560px){.doc{flex-direction:column;align-items:center;text-align:center} .doc .row{justify-content:center}}
+.tcard{display:flex;flex-direction:column;gap:6px} .tcard .btn{align-self:flex-start;margin-top:6px} .price{color:var(--brand);font-size:1.1rem}
+.weeknav{display:flex;align-items:center;gap:10px;justify-content:center;margin:14px 0;flex-wrap:wrap}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.day{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.dh{text-align:center;font-size:.75rem;color:var(--ink-3);font-weight:700;padding-bottom:4px} .dh b{display:block;color:var(--ink);font-size:.86rem}
+.slot{display:block;text-align:center;padding:8px 2px;border-radius:10px;background:var(--brand-50);color:var(--brand);font-weight:800;font-size:.88rem;border:1px solid var(--brand-100)}
+.slot:hover{background:var(--brand);color:#fff} .noslot{text-align:center;color:var(--line)}
+@media (max-width:640px){.days{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.chosen{margin-top:12px;padding:12px 14px;background:var(--brand-50);border-radius:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.termo{background:#fbf8fb;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.86rem;color:var(--ink-2)} .termo ul{margin:6px 0;padding-left:18px} .termo.pay{background:var(--accent-50);border-color:#f1cddd}
+.warnbox{background:var(--warn-50);border-color:#f3dfb8}
+
+/* área do paciente */
+.appt.flash{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-50)}
+.appt h3{margin:2px 0}
+.paybox{margin:12px 0;padding:12px 14px;border-radius:12px;background:#fbf8fb;border:1px solid var(--line)}
+.pix{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px dashed var(--brand-100);border-radius:10px;padding:8px 10px;margin:8px 0}
+.stars{display:flex;gap:4px} .stars .st{border:0;background:none;font-size:2rem;color:#ddd;cursor:pointer;line-height:1;padding:0} .stars .st.on{color:#f5a623}
+.stars-t{color:#f5a623;letter-spacing:2px}
+
+/* painel */
+.linkcard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,var(--brand),var(--brand-600));color:#fff;border:0}
+.linkcard .muted{color:rgba(255,255,255,.75)} .linkcard .lnk{word-break:break-all}
+.aday{border-top:1px solid var(--line);padding:10px 0} .aday:first-of-type{border-top:0} .aday.today .adh{color:var(--accent)}
+.adh{font-weight:800;font-size:.85rem;margin-bottom:4px;color:var(--brand)} .pad{padding:4px}
+.wrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)} .wrow>b{width:80px}
+.brandprev{display:grid;place-items:center;height:130px;background:#fbf8fb;border-radius:12px;margin:10px 0} .brandprev img{max-height:110px;max-width:90%;object-fit:contain} .brandprev img.round{width:100px;height:100px;border-radius:50%;object-fit:cover}
+.presets{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
+.preset{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden;padding:0;cursor:pointer;background:none} .preset span{width:26px;height:34px} .preset:hover{border-color:var(--ink-3)}
+.mrow .btn{flex:none}
+
+/* sala de vídeo */
+.room{position:fixed;inset:0;background:#160812;color:#fff;display:flex;flex-direction:column}
+.room-top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(0,0,0,.25)} .room-top .clogo{height:32px;background:#fff;border-radius:8px;padding:2px 6px}
+.room-top .iconbtn:hover{background:rgba(255,255,255,.1)}
+.room-body{flex:1;display:flex;min-height:0;position:relative}
+.stage{flex:1;position:relative;min-width:0;background:#000}
+#vRemote{width:100%;height:100%;object-fit:contain;background:#0d050b}
+#vLocal{position:absolute;right:14px;bottom:14px;width:min(26vw,220px);aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:#222;transform:scaleX(-1);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.waiting{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px;gap:10px;background:radial-gradient(circle at 50% 40%,#3b1233,#12060f)}
+.waiting a{color:#f4a7c4}
+.pulse{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--brand);animation:pl 1.8s infinite} .pulse .icon{width:36px;height:36px}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(194,69,122,.6)}100%{box-shadow:0 0 0 28px rgba(194,69,122,0)}}
+.lobby{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,3,8,.55);padding:16px;z-index:5} .lobby .card{color:var(--ink);max-width:380px;width:100%}
+.controls{display:flex;justify-content:center;gap:14px;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));background:rgba(0,0,0,.3)}
+.cbtn{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;cursor:pointer} .cbtn:hover{background:rgba(255,255,255,.24)}
+.cbtn.off{background:#fff;color:#160812} .cbtn.end{background:#e0384b;transform:rotate(135deg)} .cbtn .icon{width:24px;height:24px}
+.rpanel{width:330px;flex:none;background:#fff;color:var(--ink);padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.rpanel.closed{display:none} .rpanel .notes{min-height:180px}
+.rchat{position:absolute;right:12px;top:12px;bottom:12px;width:300px;background:#fff;color:var(--ink);border-radius:14px;display:flex;flex-direction:column;padding:10px;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-bottom:8px}
+.msg{align-self:flex-start;background:#f1ecf2;padding:7px 11px;border-radius:12px;max-width:85%;font-size:.9rem;word-wrap:break-word} .msg.me{align-self:flex-end;background:var(--brand);color:#fff}
+.room-msg{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:20px}
+.room .room-msg{min-height:0;height:100%;color:#fff} .room .room-msg .muted{color:#d9c6d4}
+@media (max-width:900px){.rpanel{position:absolute;inset:0 0 0 auto;width:min(92vw,360px);z-index:7;box-shadow:-10px 0 30px rgba(0,0,0,.4)} .rpanel:not(.closed){display:flex} .rchat{left:12px;width:auto}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toasts" aria-live="polite"></div>
+<script>window.MC_CONFIG=/*CONFIG*/{url:"",key:"",ice:[]};</script>
+<script>/* ===== MedConecta · núcleo: utilitários, dados, login, roteador ===== */
+'use strict';
+const CFG = window.MC_CONFIG || { url: '', key: '', ice: [] };
+
+/* ---------- HTML seguro ---------- */
+class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
+const raw = s => new Raw(String(s ?? ''));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fv = v => v instanceof Raw ? v.s : Array.isArray(v) ? v.map(fv).join('') : (v === null || v === undefined || v === false) ? '' : esc(v);
+function html(strings, ...vals) { let o = ''; strings.forEach((s, i) => { o += s; if (i < vals.length) o += fv(vals[i]); }); return new Raw(o); }
+
+/* ---------- ícones ---------- */
+const IC = {
+  home: 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z', cal: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4', users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', money: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01',
+  video: 'M15 10l5-3v10l-5-3zM3 6h12v12H3z', star: 'M12 2l3 7 7 .6-5.4 4.7 1.7 7L12 17.6 5.7 21.3l1.7-7L2 9.6 9 9z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  brush: 'M18.4 2.6a2 2 0 0 1 3 3L11 16l-4 1 1-4zM7 17c-2 0-4 1.5-4 4 2 0 4-.5 5-2', tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01', card: 'M2 5h20v14H2zM2 10h20M6 15h4',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15l1.6 2.8-2.2 2.2-2.8-1.6-1.5.8-.8 3h-3.1l-.8-3-1.5-.8-2.8 1.6-2.2-2.2L4.6 15l-.6-1.5-3-.8v-3.1l3-.8.6-1.5L3 4.6 5.2 2.4 8 4l1.5-.6.8-3h3.1l.8 3 1.5.6 2.8-1.6 2.2 2.2L19.4 8l.6 1.5 3 .8v3.1l-3 .8z',
+  bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0', menu: 'M3 6h18M3 12h18M3 18h18', x: 'M18 6 6 18M6 6l12 12', plus: 'M12 5v14M5 12h14',
+  back: 'M19 12H5M12 19l-7-7 7-7', chev: 'M9 18l6-6-6-6', chevl: 'M15 18l-6-6 6-6', check: 'M20 6 9 17l-5-5', file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6',
+  up: 'M12 19V5M5 12l7-7 7 7', down: 'M12 3v12M7 10l5 5 5-5M5 21h14', trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z',
+  link: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  wa: 'M3 21l1.7-5A9 9 0 1 1 8 19.3zM9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z', logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3', micoff: 'M3 3l18 18M9 9v3a3 3 0 0 0 5 2.2M15 9.3V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3',
+  cam: 'M15 10l5-3v10l-5-3zM3 6h12v12H3z', camoff: 'M3 3l18 18M15 10l5-3v10l-5-3M10 6h5v5M3 6v12h12', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z',
+  screen: 'M2 4h20v13H2zM8 21h8M12 17v4', flip: 'M3 7h13l-3-3M21 17H8l3 3', chat: 'M21 12a8 8 0 0 1-11.8 7L3 21l2-5.6A8 8 0 1 1 21 12z', send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+  globe: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20', search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', note: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', ext: 'M14 3h7v7M21 3l-9 9M19 14v7H3V5h7',
+};
+const icon = (n, cls = '') => raw(`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n] || IC.file}"/></svg>`);
+const LOGO_MARK = () => raw(`<img class="mk" src="/icon.svg" alt="">`);
+
+/* ---------- formatação ---------- */
+const BRL = n => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const pad = n => String(n).padStart(2, '0');
+const toDate = v => v instanceof Date ? v : new Date(v);
+const ymd = d => { d = toDate(d); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const parseYmd = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const fDate = v => { if (!v) return ''; const d = String(v).length === 10 ? parseYmd(v) : toDate(v); return d.toLocaleDateString('pt-BR'); };
+const fTime = v => { const d = toDate(v); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fDT = v => `${fDate(v)} às ${fTime(v)}`;
+const WD = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const WDS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const fLong = d => { d = toDate(d); return `${WD[d.getDay()]}, ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' })}`; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const startOfDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const onlyDigits = s => String(s || '').replace(/\D/g, '');
+const fPhone = p => { const d = onlyDigits(p).replace(/^55(?=\d{10,11}$)/, ''); if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`; return p || ''; };
+const fCPF = c => { const d = onlyDigits(c); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : (c || ''); };
+const cpfValid = c => { const d = onlyDigits(c); if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false; const calc = n => { let s = 0; for (let i = 0; i < n; i++) s += +d[i] * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return calc(9) === +d[9] && calc(10) === +d[10]; };
+const waLink = (phone, text) => { let p = onlyDigits(phone); if (p && p.length <= 11) p = '55' + p; return `https://wa.me/${p}?text=${encodeURIComponent(text || '')}`; };
+const initials = n => String(n || '?').trim().split(/\s+/).filter(w => !/^(dr|dra|de|da|do|das|dos|e)\.?$/i.test(w)).map(w => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('').toUpperCase() || '?';
+const uid = () => crypto.randomUUID();
+const sum = (arr, f) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+const siteUrl = p => location.origin + '/#' + p;
+
+/* ---------- armazenamento local ---------- */
+const LS = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } },
+  del(k) { try { localStorage.removeItem(k); } catch { } },
+};
+
+/* ---------- erros em português ---------- */
+function traduzErro(m) {
+  const s = String(m || '');
+  if (/Invalid login credentials/i.test(s)) return 'E-mail ou senha incorretos.';
+  if (/Email not confirmed/i.test(s)) return 'E-mail ainda não confirmado.';
+  if (/JWT expired|invalid JWT/i.test(s)) return 'Sua sessão expirou. Entre de novo.';
+  if (/row-level security|permission denied/i.test(s)) return 'Você não tem permissão para isso.';
+  if (/duplicate key/i.test(s)) return 'Esse registro já existe.';
+  if (/Failed to fetch|NetworkError/i.test(s)) return 'Sem conexão com a internet.';
+  return s;
+}
+
+/* ---------- Supabase (REST puro, sem bibliotecas) ---------- */
+const db = {
+  async req(path, opt = {}, retry = true) {
+    const auth = LS.get('mc_auth');
+    const headers = { apikey: CFG.key, 'Content-Type': 'application/json', ...(opt.headers || {}) };
+    if (auth?.access_token) headers.Authorization = 'Bearer ' + auth.access_token;
+    let res;
+    try { res = await fetch(CFG.url + path, { method: opt.method || 'GET', headers, body: opt.rawBody || (opt.body !== undefined ? JSON.stringify(opt.body) : undefined) }); }
+    catch { throw new Error('Sem conexão com a internet.'); }
+    if (res.status === 401 && retry && auth?.refresh_token && !path.startsWith('/auth/')) { if (await Auth.refresh()) return db.req(path, opt, false); }
+    const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+    if (!res.ok) { const err = new Error(traduzErro(data?.error || data?.msg || data?.message || data?.error_description || ('Erro ' + res.status))); err.status = res.status; throw err; }
+    return data;
+  },
+  qs(q = {}) {
+    const p = new URLSearchParams(); p.set('select', q.select || '*');
+    const add = (op, obj) => Object.entries(obj || {}).forEach(([k, v]) => p.append(k, `${op}.${v}`));
+    add('eq', q.eq); add('neq', q.neq); add('gte', q.gte); add('lte', q.lte); add('lt', q.lt); add('gt', q.gt); add('ilike', q.ilike);
+    Object.entries(q.in || {}).forEach(([k, v]) => p.append(k, `in.(${v.join(',')})`));
+    Object.entries(q.is || {}).forEach(([k, v]) => p.append(k, `is.${v}`));
+    if (q.or) p.set('or', q.or);
+    if (q.order) p.set('order', q.order); if (q.limit) p.set('limit', q.limit);
+    return p.toString();
+  },
+  list: (t, q) => db.req(`/rest/v1/${t}?${db.qs(q)}`),
+  async one(t, q) { const r = await db.list(t, { ...q, limit: 1 }); return r[0] || null; },
+  async insert(t, row) { const r = await db.req(`/rest/v1/${t}`, { method: 'POST', body: row, headers: { Prefer: 'return=representation' } }); return Array.isArray(row) ? r : r[0]; },
+  async upsert(t, row, onConflict) { const r = await db.req(`/rest/v1/${t}${onConflict ? '?on_conflict=' + onConflict : ''}`, { method: 'POST', body: row, headers: { Prefer: 'return=representation,resolution=merge-duplicates' } }); return r[0]; },
+  async update(t, eq, patch) { const r = await db.req(`/rest/v1/${t}?${db.qs({ eq })}`, { method: 'PATCH', body: patch, headers: { Prefer: 'return=representation' } }); return r[0]; },
+  remove: (t, eq) => db.req(`/rest/v1/${t}?${db.qs({ eq })}`, { method: 'DELETE' }),
+  rpc: (fn, args = {}) => db.req(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args }),
+  fn: (name, body) => db.req(`/functions/v1/${name}`, { method: 'POST', body }),
+  async upload(bucket, path, file) {
+    await db.req(`/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'POST', rawBody: file, headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'true' } });
+    return path;
+  },
+  async signed(path, sec = 3600) { const r = await db.req(`/storage/v1/object/sign/arquivos/${path.split('/').map(encodeURIComponent).join('/')}`, { method: 'POST', body: { expiresIn: sec } }); return CFG.url + '/storage/v1' + r.signedURL; },
+  async delFile(bucket, path) { try { await db.req(`/storage/v1/object/${bucket}`, { method: 'DELETE', body: { prefixes: [path] } }); } catch { } },
+  publicUrl: path => path ? `${CFG.url}/storage/v1/object/public/marcas/${path}` : '',
+};
+
+/* ---------- login ---------- */
+const S = { user: null, clinic: null, member: null, master: false, patients: [], ready: false };
+const Auth = {
+  save(d) { LS.set('mc_auth', { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); },
+  async login(email, password) {
+    const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
+    Auth.save(d); await loadSession(true);
+  },
+  async refresh() {
+    const a = LS.get('mc_auth'); if (!a?.refresh_token) return false;
+    try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); Auth.save(d); return true; }
+    catch { LS.del('mc_auth'); return false; }
+  },
+  async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } LS.del('mc_auth'); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
+};
+async function loadSession(force) {
+  if (S.ready && !force) return;
+  S.ready = true;
+  if (!LS.get('mc_auth')) return;
+  try { S.user = await db.req('/auth/v1/user'); } catch { LS.del('mc_auth'); S.user = null; return; }
+  const [mem, adm, pats] = await Promise.all([
+    db.list('clinic_members', { eq: { user_id: S.user.id } }),
+    db.list('platform_admins', {}).catch(() => []),
+    db.list('patients', { eq: { user_id: S.user.id }, select: 'id,clinic_id,name,cpf,birth_date,phone,email' }),
+  ]);
+  S.master = adm.length > 0; S.member = mem[0] || null; S.patients = pats;
+  S.clinic = S.member ? await db.one('clinics', { eq: { id: S.member.clinic_id } }) : null;
+  S.pclinic = !S.member && pats.length ? await db.one('clinics', { eq: { id: pats[0].clinic_id } }).catch(() => null) : null;
+  applyBrand(S.clinic || S.pclinic);
+}
+const isStaff = () => !!S.member;
+const isPatient = () => !!S.user && !S.member;
+
+/* ---------- marca do consultório (cores e logo) ---------- */
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
+function applyBrand(c) {
+  const r = document.documentElement.style;
+  const p = c?.color_primary || '#6A1B55', a = c?.color_accent || '#C2457A';
+  r.setProperty('--brand', p); r.setProperty('--brand-600', shade(p, -0.18)); r.setProperty('--brand-50', shade(p, 0.92)); r.setProperty('--brand-100', shade(p, 0.82));
+  r.setProperty('--accent', a); r.setProperty('--accent-50', shade(a, 0.9));
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', p);
+}
+
+/* ---------- roteador ---------- */
+const ROUTES = [];
+function route(pattern, fn, opts = {}) { const keys = []; const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$'); ROUTES.push({ re, keys, fn, opts }); }
+const go = h => { if (location.hash === h) router(); else location.hash = h; };
+const AFTER = [];
+const after = f => AFTER.push(f);
+let ROUTE_SEQ = 0;
+async function router() {
+  const seq = ++ROUTE_SEQ;
+  const [path, qs] = (location.hash.slice(1) || '/').split('?');
+  const q = new URLSearchParams(qs || '');
+  await loadSession();
+  let m = null, r = null;
+  for (const x of ROUTES) { m = path.match(x.re); if (m) { r = x; break; } }
+  if (!r) { go(S.user ? homeOf() : '#/'); return; }
+  const params = {}; r.keys.forEach((k, i) => params[k] = decodeURIComponent(m[i + 1]));
+  if (r.opts.need === 'staff' && !isStaff()) { go(S.user ? homeOf() : '#/entrar'); return; }
+  if (r.opts.need === 'master' && !S.master) { go(S.user ? homeOf() : '#/entrar'); return; }
+  if (r.opts.need === 'user' && !S.user) { go('#/entrar?volta=' + encodeURIComponent(location.hash)); return; }
+  AFTER.length = 0; closeModal(true); window.__leave?.();
+  const app = document.getElementById('app');
+  if (!app.innerHTML) app.innerHTML = '<div class="loading"><span class="spin"></span></div>';
+  let body;
+  try { body = await r.fn(params, q); }
+  catch (e) { console.error(e); body = html`<div class="card"><h2>Não deu para abrir esta página</h2><p class="muted">${e.message}</p><button class="btn" data-act="reload">Tentar de novo</button></div>`; }
+  if (seq !== ROUTE_SEQ) return;
+  if (r.opts.shell === false) app.innerHTML = String(body);
+  else app.innerHTML = String(shell(body, r.opts.nav || path));
+  window.scrollTo(0, 0);
+  AFTER.splice(0).forEach(f => { try { f(); } catch (e) { console.error(e); } });
+}
+function homeOf() { return S.master && !S.member ? '#/master' : isStaff() ? '#/painel' : '#/minha-area'; }
+
+/* ---------- eventos delegados ---------- */
+const ACTS = {}, FORMS = {};
+const act = (n, f) => ACTS[n] = f;
+const onForm = (n, f) => FORMS[n] = f;
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const f = ACTS[el.dataset.act]; if (!f) return;
+  e.preventDefault();
+  if (el.dataset.busy) return; el.dataset.busy = '1'; el.classList.add('busy');
+  try { await f(el, e); } catch (err) { console.error(err); toast(err.message || String(err), 'bad'); }
+  finally { delete el.dataset.busy; el.classList.remove('busy'); }
+});
+document.addEventListener('submit', async e => {
+  const form = e.target.closest('form[data-form]'); if (!form) return;
+  e.preventDefault();
+  const f = FORMS[form.dataset.form]; if (!f) return;
+  const data = Object.fromEntries(new FormData(form).entries());
+  form.querySelectorAll('input[type=checkbox]').forEach(c => { data[c.name] = c.checked; });
+  const btn = form.querySelector('[type=submit],button:not([type])');
+  if (form.dataset.busy) return; form.dataset.busy = '1'; btn?.classList.add('busy');
+  try { await f(data, form); } catch (err) { console.error(err); const box = form.querySelector('.formerr'); if (box) { box.textContent = err.message; box.classList.remove('hidden'); } else toast(err.message, 'bad'); }
+  finally { delete form.dataset.busy; btn?.classList.remove('busy'); }
+});
+act('reload', () => router());
+act('back', () => history.back());
+act('logout', () => Auth.logout());
+act('copy', async el => { await navigator.clipboard.writeText(el.dataset.text); toast('Copiado!', 'ok'); });
+act('menu', () => document.body.classList.toggle('menu-open'));
+window.addEventListener('hashchange', () => { document.body.classList.remove('menu-open'); router(); });
+
+/* ---------- toast e modal ---------- */
+function toast(msg, kind = '') {
+  const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg;
+  document.getElementById('toasts').appendChild(t); setTimeout(() => t.classList.add('out'), 4200); setTimeout(() => t.remove(), 4700);
+}
+function modal(title, body, { wide = false } = {}) {
+  closeModal(true);
+  const m = document.createElement('div'); m.id = 'modal'; m.className = 'modal-wrap';
+  m.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true"><div class="modal-h"><h2>${esc(title)}</h2><button class="iconbtn" data-act="closeModal" aria-label="Fechar">${icon('x')}</button></div><div class="modal-b">${body}</div></div>`;
+  m.addEventListener('click', e => { if (e.target === m) closeModal(); });
+  document.body.appendChild(m); document.body.classList.add('noscroll');
+  setTimeout(() => m.querySelector('input:not([type=hidden]),select,textarea')?.focus(), 50);
+  return m;
+}
+function closeModal(silent) { document.getElementById('modal')?.remove(); document.body.classList.remove('noscroll'); }
+act('closeModal', () => closeModal());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+function confirmBox(text, okLabel = 'Confirmar', danger = false) {
+  return new Promise(res => {
+    const m = modal('Confirmar', `<p>${esc(text)}</p><div class="row end"><button class="btn" data-x="0">Voltar</button><button class="btn ${danger ? 'danger' : 'primary'}" data-x="1">${esc(okLabel)}</button></div>`);
+    m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { closeModal(); res(b.dataset.x === '1'); });
+    m.querySelector('[data-act=closeModal]').onclick = () => { closeModal(); res(false); };
+  });
+}
+function askText(title, label, { value = '', type = 'text', ok = 'Salvar' } = {}) {
+  return new Promise(res => {
+    const m = modal(title, `<label class="fl">${esc(label)}<input class="in" id="askv" type="${type}" value="${esc(value)}"></label><div class="row end"><button class="btn" data-x="0">Voltar</button><button class="btn primary" data-x="1">${esc(ok)}</button></div>`);
+    m.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const v = m.querySelector('#askv').value; closeModal(); res(b.dataset.x === '1' ? v : null); });
+    m.querySelector('#askv').onkeydown = e => { if (e.key === 'Enter') { const v = e.target.value; closeModal(); res(v); } };
+  });
+}
+function pickFile(accept = 'image/*,application/pdf') {
+  return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); });
+}
+const fileExt = f => (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
+function checkFile(f, maxMb = 15) { if (!f) return false; if (f.size > maxMb * 1048576) { toast(`Arquivo muito grande (máximo ${maxMb} MB).`, 'bad'); return false; } return true; }
+act('openFile', async el => { const w = window.open('', '_blank'); try { const u = await db.signed(el.dataset.path); if (w) w.location = u; else location.href = u; } catch (e) { w?.close(); throw e; } });
+
+/* ---------- status ---------- */
+const ST = {
+  aguardando_pagamento: ['Aguardando confirmação de pagamento', 'warn'], confirmado: ['Confirmado', 'ok'], em_atendimento: ['Em andamento', 'accent'],
+  finalizada: ['Consulta finalizada', 'gray'], cancelado: ['Cancelada', 'bad'], faltou: ['Faltou', 'bad'],
+};
+const stPill = a => html`<span class="pill ${ST[a.status]?.[1] || ''}">${ST[a.status]?.[0] || a.status}</span>`;
+const depositOf = a => a.pay_mode === 'integral' ? Number(a.fee) : a.pay_mode === 'metade' ? Math.round(Number(a.fee) * 50) / 100 : 0;
+const PAYMODE = { nenhum: 'Sem pagamento antecipado', integral: 'Pagamento integral antecipado', metade: '50% + 50% antecipados' };
+function payRules(c, fee) {
+  if (!fee || c.pay_mode === 'nenhum') return [];
+  const r = [];
+  if (c.pay_mode === 'integral') r.push(`Pagamento de ${BRL(fee)} até ${c.first_due_hours} h antes da consulta, com o comprovante anexado na sua área.`);
+  else { r.push(`50% (${BRL(fee / 2)}) até ${c.first_due_hours} h antes da consulta, com o comprovante anexado na sua área.`); r.push(`Os outros 50% (${BRL(fee / 2)}) até ${c.second_due_min} min antes, também com comprovante.`); }
+  if (c.auto_cancel) r.push(`Sem os comprovantes, a consulta é cancelada automaticamente ${c.auto_cancel_min} min antes do horário.`);
+  return r;
+}
+const TERMO = c => `Declaro que fui informado(a) de que a teleconsulta é um atendimento médico a distância, realizado por videochamada, conforme a Resolução CFM nº 2.314/2022. Sei que o(a) médico(a) ${c.doctor_name} pode, a qualquer momento, indicar atendimento presencial se julgar necessário; que devo estar em local reservado, com boa conexão; que a consulta não é gravada; e que meus dados são tratados com sigilo, conforme a LGPD (Lei 13.709/2018).`;
+
+/* ===== MedConecta · moldura (topo, menu, sino) ===== */
+const NAV_STAFF = [
+  ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'],
+  ['-', 'Meu consultório'], ['meu-consultorio', 'brush', 'Marca e página'], ['servicos', 'tag', 'Consultas e valores'], ['horarios', 'clock', 'Horários'], ['pagamentos', 'card', 'Regras de pagamento'], ['plano', 'shield', 'Meu plano'],
+];
+let NOTIF = { list: [], unread: 0, at: 0 };
+async function loadNotif(force) {
+  if (!isStaff()) return;
+  if (!force && Date.now() - NOTIF.at < 20000) return;
+  try { const l = await db.list('notifications', { eq: { clinic_id: S.clinic.id }, order: 'created_at.desc', limit: 30 }); NOTIF = { list: l, unread: l.filter(n => !n.read_at).length, at: Date.now() }; } catch { }
+}
+function brandBlock() {
+  if (isStaff() && S.clinic) return html`<a class="logo" href="#/painel">${S.clinic.logo_path ? html`<img class="clogo" src="${db.publicUrl(S.clinic.logo_path)}" alt="">` : html`<span class="cmark">${initials(S.clinic.doctor_name)}</span>`}<span class="cname">${S.clinic.name}</span></a>`;
+  const pc = S.user && !S.member && S.pclinic;
+  if (pc) return html`<a class="logo" href="#/minha-area">${pc.logo_path ? html`<img class="clogo" src="${db.publicUrl(pc.logo_path)}" alt="">` : html`<span class="cmark">${initials(pc.doctor_name)}</span>`}<span class="cname">${pc.name}</span></a>`;
+  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}">${LOGO_MARK()}<span class="word"><b>Med</b><i>Conecta</i></span></a>`;
+}
+function shell(body, nav) {
+  const staff = isStaff();
+  const key = String(nav).replace(/^\//, '').split('/')[0];
+  const side = staff ? html`<nav class="side">
+      ${NAV_STAFF.map(n => n[0] === '-' ? html`<div class="label">${n[1]}</div>` : html`<a href="#/${n[0]}" class="${key === n[0] ? 'on' : ''}">${icon(n[1])}<span>${n[2]}</span></a>`)}
+      ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Painel master</span></a>` : ''}
+      <div class="sep"></div>
+      <a href="#/m/${S.clinic.slug}" target="_blank">${icon('ext')}<span>Ver minha página</span></a>
+      <a href="#" data-act="logout">${icon('logout')}<span>Sair</span></a>
+      <div class="powered">${LOGO_MARK()} MedConecta</div>
+    </nav><div class="scrim" data-act="menu"></div>` : '';
+  if (staff) after(async () => { await loadNotif(); const d = document.getElementById('bellDot'); if (d) { d.textContent = NOTIF.unread; d.classList.toggle('hidden', !NOTIF.unread); } });
+  return html`<header class="topbar">
+      ${staff ? html`<button class="iconbtn only-m" data-act="menu" aria-label="Menu">${icon('menu')}</button>` : ''}
+      ${brandBlock()}<span class="sp"></span>
+      ${staff ? html`<button class="iconbtn" data-act="bell" aria-label="Avisos">${icon('bell')}<span class="dot hidden" id="bellDot"></span></button>` : ''}
+      ${S.master && !staff ? html`<a class="btn ghost sm" href="#/master">Master</a>` : ''}
+      ${S.user && !staff ? html`<button class="btn ghost sm" data-act="logout">${icon('logout')} Sair</button>` : ''}
+      ${!S.user ? html`<a class="btn ghost sm" href="#/entrar">Entrar</a>` : ''}
+    </header>
+    ${staff && S.clinic && !clinicOpen(S.clinic) ? html`<div class="banner bad">Sua página de agendamento está fora do ar (${S.clinic.plan_status === 'suspenso' ? 'plano suspenso' : 'período de teste encerrado'}). <a href="#/plano">Ver meu plano</a></div>` : ''}
+    <div class="shell ${staff ? '' : 'noside'}">${side}<main>${body}</main></div>
+    <footer class="foot">MedConecta · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>`;
+}
+const clinicOpen = c => c.plan_status === 'ativo' || (c.plan_status === 'teste' && (!c.trial_until || new Date(c.trial_until) > new Date()));
+
+act('bell', async () => {
+  await loadNotif(true);
+  const ago = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : fDate(t); };
+  const m = modal('Avisos', String(html`
+    ${NOTIF.list.length ? html`<div class="list">${NOTIF.list.map(n => html`<a class="li ${n.read_at ? '' : 'unread'}" href="${n.link || '#/painel'}" data-nid="${n.id}"><span class="grow"><span class="t">${n.text}</span><span class="tiny muted">${ago(n.created_at)}</span></span>${icon('chev')}</a>`)}</div>
+      <div class="row end" style="margin-top:12px"><button class="btn sm" data-act="notifReadAll">Marcar todos como lidos</button><button class="btn sm" data-act="notifClear">Apagar lidos</button></div>`
+      : html`<div class="empty">${icon('bell')}<div>Nenhum aviso por enquanto.</div></div>`}`));
+  m.querySelectorAll('[data-nid]').forEach(a => a.addEventListener('click', () => { db.update('notifications', { id: a.dataset.nid }, { read_at: new Date().toISOString() }).catch(() => { }); closeModal(); }));
+});
+act('notifReadAll', async () => { await db.req(`/rest/v1/notifications?clinic_id=eq.${S.clinic.id}&read_at=is.null`, { method: 'PATCH', body: { read_at: new Date().toISOString() } }); NOTIF.at = 0; closeModal(); router(); });
+act('notifClear', async () => { await db.req(`/rest/v1/notifications?clinic_id=eq.${S.clinic.id}&read_at=not.is.null`, { method: 'DELETE' }); NOTIF.at = 0; closeModal(); router(); });
+setInterval(async () => { if (isStaff() && !document.hidden) { await loadNotif(true); const d = document.getElementById('bellDot'); if (d) { d.textContent = NOTIF.unread; d.classList.toggle('hidden', !NOTIF.unread); } } }, 30000);
+
+/* ===== MedConecta · páginas públicas: apresentação, entrar, criar consultório, página do médico ===== */
+
+/* ---------- apresentação (para médicos) ---------- */
+route('/', async () => {
+  if (S.user) { go(homeOf()); return ''; }
+  applyBrand(null);
+  const F = [
+    ['video', 'Sala de vídeo própria', 'A teleconsulta acontece dentro do sistema, no celular ou no computador. Sem instalar nada e sem depender de conta Google.'],
+    ['brush', 'Com a sua marca', 'Seu nome, sua logomarca e suas cores na página de agendamento, na área do paciente e no painel.'],
+    ['cal', 'Agenda online 24 h', 'O paciente escolhe o horário livre, faz o cadastro e aceita o termo de teleconsulta (Res. CFM 2.314/2022).'],
+    ['card', 'Pagamento antes da consulta', 'PIX com comprovante anexado pelo paciente, 50% + 50% ou integral, e cancelamento automático se não pagar.'],
+    ['users', 'Sala de espera virtual', 'Você vê quem já está aguardando e atende com um clique. Status claros: aguardando pagamento, confirmado, em andamento e finalizada.'],
+    ['file', 'Documentos pós-consulta', 'Envie receitas, atestados e pedidos de exame assinados direto para a área do paciente. O paciente também anexa exames.'],
+    ['star', 'Pesquisa de atendimento', 'Ao final, o paciente responde 3 perguntas rápidas e você acompanha as notas no painel.'],
+    ['bell', 'Avisos em tempo real', 'Novo agendamento, comprovante enviado, paciente na sala de espera, cancelamento: tudo no sino do painel.'],
+  ];
+  return html`<div class="landing">
+    <header class="lp-top"><a class="logo" href="#/">${LOGO_MARK()}<span class="word"><b>Med</b><i>Conecta</i></span></a><span class="sp"></span><a class="btn ghost sm" href="#/entrar">Entrar</a><a class="btn primary sm" href="#/criar-conta">Criar meu consultório</a></header>
+    <section class="hero">
+      <div class="hero-t">
+        <span class="kicker">${icon('sparkle')} Teleconsulta para médicos autônomos</span>
+        <h1>Conecte seu consultório ao mundo.</h1>
+        <p>O MedConecta é o seu consultório virtual completo: página de agendamento com a sua marca, pagamento antecipado, sala de espera e videochamada, tudo num só lugar. Você atende pacientes de qualquer cidade sem complicação.</p>
+        <div class="row"><a class="btn primary lg" href="#/criar-conta">Começar teste grátis de 14 dias</a><a class="btn lg" href="#/entrar">Já tenho conta</a></div>
+        <p class="tiny muted">Sem cartão de crédito para testar. Seu link fica pronto na hora.</p>
+      </div>
+      <div class="hero-v" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-h"><span class="cmark">AL</span><div><b>Dra. Ana Lima</b><small>Clínica médica · CRM-BA 00000</small></div></div>
+          <div class="mock-video"><div class="mv-remote">${icon('user')}</div><div class="mv-self"></div><div class="mv-bar"><span>${icon('mic')}</span><span>${icon('cam')}</span><span class="end">${icon('phone')}</span></div></div>
+          <div class="mock-row"><span class="pill ok">Confirmado</span><span class="tiny">Hoje · 14:30 · Retorno online</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="feats">${F.map(f => html`<div class="feat"><span class="fi">${icon(f[0])}</span><h3>${f[1]}</h3><p>${f[2]}</p></div>`)}</section>
+    <section class="how"><h2>Como funciona</h2><ol>
+      <li><b>Crie seu consultório</b><span>Nome, registro profissional e e-mail. Em 1 minuto o seu link está no ar.</span></li>
+      <li><b>Coloque sua marca</b><span>Envie a logomarca, escolha as cores, defina horários, valores e a chave PIX.</span></li>
+      <li><b>Divulgue o link</b><span>Coloque na bio do Instagram e no WhatsApp. O paciente agenda, paga e entra na sala.</span></li>
+    </ol><a class="btn primary lg" href="#/criar-conta">Criar meu consultório agora</a></section>
+    <footer class="foot">MedConecta · Conecte seu consultório ao mundo. · Ideia e Criação: HarrisonCosta@2026</footer>
+  </div>`;
+}, { shell: false });
+
+/* ---------- entrar ---------- */
+route('/entrar', async (_, q) => {
+  if (S.user) { go(q.get('volta') || homeOf()); return ''; }
+  return html`<div class="authbox card">
+    <div class="center">${raw('<img src="/logo.svg" alt="MedConecta" class="authlogo">')}</div>
+    <h1>Entrar</h1>
+    <form data-form="login" class="stack">
+      <input type="hidden" name="volta" value="${q.get('volta') || ''}">
+      <label class="fl">E-mail<input class="in" name="email" type="email" required autocomplete="email"></label>
+      <label class="fl">Senha<input class="in" name="password" type="password" required autocomplete="current-password"></label>
+      <div class="formerr hidden"></div>
+      <button class="btn primary block">Entrar</button>
+    </form>
+    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Médico: fale com o suporte MedConecta.</p>
+    <p class="small">É médico e ainda não tem conta? <a href="#/criar-conta">Crie seu consultório</a>.</p>
+  </div>`;
+});
+onForm('login', async d => { await Auth.login(d.email, d.password); toast('Bem-vindo(a)!', 'ok'); go(d.volta || homeOf()); });
+
+/* ---------- criar consultório (médico) ---------- */
+route('/criar-conta', async () => {
+  if (S.user) { go(homeOf()); return ''; }
+  return html`<div class="authbox card wide">
+    <div class="center">${raw('<img src="/logo.svg" alt="MedConecta" class="authlogo">')}</div>
+    <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe MedConecta.</p>
+    <form data-form="signupDoctor" class="grid g2 collapse">
+      <label class="fl">Seu nome completo<input class="in" name="doctor_name" required placeholder="Dra. Ana Lima"></label>
+      <label class="fl">Registro profissional<input class="in" name="council" required placeholder="CRM-BA 12345"></label>
+      <label class="fl">Especialidade<input class="in" name="specialty" placeholder="Clínica médica"></label>
+      <label class="fl">Nome do consultório (opcional)<input class="in" name="clinic_name" placeholder="Consultório Dra. Ana Lima"></label>
+      <label class="fl">WhatsApp<input class="in" name="whatsapp" inputmode="tel" required placeholder="(75) 99999-9999"></label>
+      <label class="fl">E-mail de acesso<input class="in" name="email" type="email" required autocomplete="email"></label>
+      <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os termos de uso e a política de privacidade (LGPD) do MedConecta.</label>
+      <div class="formerr hidden span2"></div>
+      <button class="btn primary block span2">Criar meu consultório</button>
+    </form>
+    <p class="small center">Já tem conta? <a href="#/entrar">Entrar</a></p>
+  </div>`;
+});
+onForm('signupDoctor', async d => {
+  if (d.password !== d.password2) throw new Error('As senhas não conferem.');
+  if (onlyDigits(d.whatsapp).length < 10) throw new Error('Informe o WhatsApp com DDD.');
+  const r = await db.fn('conta', { action: 'signup_medico', ...d });
+  await Auth.login(d.email, d.password);
+  toast('Consultório criado! Seu link: ' + siteUrl('/m/' + r.slug), 'ok');
+  go('#/painel?novo=1');
+});
+
+/* ---------- página pública do médico + agendamento ---------- */
+const PUB = {};
+async function pubClinic(slug) {
+  if (PUB[slug] && Date.now() - PUB[slug].at < 60000) return PUB[slug].c;
+  const c = await db.rpc('public_clinic', { p_slug: slug });
+  if (c) PUB[slug] = { c, at: Date.now() };
+  return c;
+}
+function pubFrame(c, body) {
+  return html`<div class="pub">
+    <header class="pub-top"><a class="logo" href="#/m/${c.slug}">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark">${initials(c.doctor_name)}</span>`}<span class="cname">${c.name}</span></a><span class="sp"></span>
+      ${S.user ? html`<a class="btn ghost sm" href="#/minha-area">Minha área</a><button class="btn ghost sm" data-act="logout">Sair</button>` : html`<a class="btn ghost sm" href="#/m/${c.slug}/entrar">Entrar</a>`}</header>
+    <main class="pub-main">${body}</main>
+    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} MedConecta</a></footer>
+  </div>`;
+}
+function slotDays(from) { return [...Array(7)].map((_, i) => addDays(from, i)); }
+
+route('/m/:slug', async ({ slug }, q) => {
+  const c = await pubClinic(slug);
+  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o MedConecta</a></div></main></div>`;
+  applyBrand(c);
+  const types = c.types || [];
+  const tId = q.get('t'), type = types.find(t => t.id === tId);
+  const header = html`<section class="doc card">
+      ${c.photo_path ? html`<img class="docphoto" src="${db.publicUrl(c.photo_path)}" alt="">` : html`<span class="docphoto ph">${initials(c.doctor_name)}</span>`}
+      <div class="grow"><h1>${c.doctor_name}</h1><div class="muted">${[c.specialty, c.council].filter(Boolean).join(' · ')}</div>
+        ${c.bio ? html`<p class="bio">${c.bio}</p>` : ''}
+        <div class="row small">${c.whatsapp ? html`<a href="${waLink(c.whatsapp, 'Olá! Vim pela página de agendamento online.')}" target="_blank" rel="noopener">${icon('wa')} WhatsApp</a>` : ''}${c.instagram ? html`<a href="https://instagram.com/${c.instagram.replace(/^@/, '')}" target="_blank" rel="noopener">@${c.instagram.replace(/^@/, '')}</a>` : ''}<span class="pill accent">${icon('video')} Atendimento online</span></div></div></section>`;
+  if (!c.open) return pubFrame(c, html`${header}<div class="card center"><h2>Agenda online temporariamente indisponível</h2><p class="muted">Fale com o consultório${c.whatsapp ? ' pelo WhatsApp' : ''} para marcar sua consulta.</p></div>`);
+  if (!type) return pubFrame(c, html`${header}<h2 class="sect">Escolha a consulta</h2>
+    <div class="grid g2 collapse">${types.map(t => html`<a class="card tcard" href="#/m/${c.slug}?t=${t.id}"><div class="row between"><h3>${t.name}</h3><b class="price">${Number(t.price) ? BRL(t.price) : 'Sem custo'}</b></div>${t.description ? html`<p class="small muted">${t.description}</p>` : ''}<div class="row small muted">${icon('clock')} ${t.duration_min} min · ${icon('video')} por vídeo</div><span class="btn primary sm">Ver horários ${icon('chev')}</span></a>`)}</div>
+    ${!types.length ? html`<div class="card muted">Nenhum tipo de consulta disponível no momento.</div>` : ''}`);
+
+  // horários
+  const today = startOfDay(new Date());
+  const from = q.get('d') ? parseYmd(q.get('d')) : today;
+  const start = from < today ? today : from;
+  const slots = await db.rpc('public_slots', { p_slug: c.slug, p_type: type.id, p_from: ymd(start), p_days: 7 });
+  const by = {}; slots.forEach(s => (by[ymd(s.starts_at)] = by[ymd(s.starts_at)] || []).push(s.starts_at));
+  const sel = q.get('s');
+  const qs = (o) => '#/m/' + c.slug + '?' + new URLSearchParams({ t: type.id, d: ymd(start), ...o }).toString();
+  let step = '';
+  if (sel) step = await bookingStep(c, type, sel);
+  return pubFrame(c, html`${header}
+    <div class="card"><div class="row between"><div><a class="small" href="#/m/${c.slug}">${icon('back')} trocar consulta</a><h2>${type.name}</h2><div class="small muted">${type.duration_min} min · ${Number(type.price) ? BRL(type.price) : 'sem custo'} · por vídeo</div></div></div>
+      ${sel ? html`<div class="chosen">${icon('cal')} <b>${fLong(sel)} às ${fTime(sel)}</b> <a class="small" href="${qs({})}">trocar horário</a></div>` : html`
+      <div class="weeknav"><a class="btn sm ${start <= today ? 'disabled' : ''}" href="${qs({ d: ymd(addDays(start, -7) < today ? today : addDays(start, -7)) })}">${icon('chevl')}</a><span class="small"><b>${fDate(start)}</b> a <b>${fDate(addDays(start, 6))}</b></span><a class="btn sm" href="${qs({ d: ymd(addDays(start, 7)) })}">${icon('chev')}</a></div>
+      <div class="days">${slotDays(start).map(d => html`<div class="day"><div class="dh">${WDS[d.getDay()]}<b>${pad(d.getDate())}/${pad(d.getMonth() + 1)}</b></div>${(by[ymd(d)] || []).map(s => html`<a class="slot" href="${qs({ s })}">${fTime(s)}</a>`)}${!(by[ymd(d)] || []).length ? html`<span class="noslot">—</span>` : ''}</div>`)}</div>
+      ${!slots.length ? html`<p class="muted small center">Sem horários livres nesta semana. Veja a próxima semana.</p>` : ''}`}
+    </div>${step}`);
+}, { shell: false });
+
+async function bookingStep(c, type, sel) {
+  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório do MedConecta)? Basta entrar.</p>
+    <div class="grid g2 collapse">
+      <form data-form="pubSignup" class="stack"><h3>Criar conta</h3><input type="hidden" name="back" value="${location.hash}">
+        <label class="fl">Nome completo<input class="in" name="name" required></label>
+        <label class="fl">E-mail<input class="in" name="email" type="email" required></label>
+        <label class="fl">Senha (mín. 8)<input class="in" name="password" type="password" minlength="8" required></label>
+        <div class="formerr hidden"></div><button class="btn primary block">Criar conta e continuar</button></form>
+      <form data-form="pubLogin" class="stack"><h3>Já tenho conta</h3><input type="hidden" name="back" value="${location.hash}">
+        <label class="fl">E-mail<input class="in" name="email" type="email" required></label>
+        <label class="fl">Senha<input class="in" name="password" type="password" required></label>
+        <div class="formerr hidden"></div><button class="btn block">Entrar e continuar</button></form>
+    </div></div>`;
+  if (S.member) return html`<div class="card warnbox">Você está logado como equipe de um consultório. Para agendar como paciente, saia e entre com uma conta de paciente.</div>`;
+  const p = S.patients.find(x => x.clinic_id === c.id);
+  const done = p && p.cpf && p.birth_date && p.phone;
+  const fee = Number(type.price), rules = payRules(c, fee);
+  return html`<div class="card"><h2>${done ? 'Confirme seu agendamento' : 'Complete seu cadastro'}</h2>
+    <form data-form="pubBook" class="stack">
+      <input type="hidden" name="slug" value="${c.slug}"><input type="hidden" name="type" value="${type.id}"><input type="hidden" name="start" value="${sel}">
+      <div class="grid g2 collapse">
+        <label class="fl">Nome completo<input class="in" name="name" required value="${p?.name || S.user.user_metadata?.name || ''}"></label>
+        <label class="fl">CPF<input class="in" name="cpf" required inputmode="numeric" value="${fCPF(p?.cpf || '')}"></label>
+        <label class="fl">Data de nascimento<input class="in" name="birth" type="date" required value="${p?.birth_date || ''}"></label>
+        <label class="fl">Celular com WhatsApp<input class="in" name="phone" required inputmode="tel" value="${fPhone(p?.phone || '')}"></label>
+      </div>
+      <label class="fl">Motivo da consulta (opcional)<textarea class="in" name="reason" rows="2" placeholder="Conte em poucas palavras"></textarea></label>
+      <div class="termo"><b>Termo de consentimento da teleconsulta</b><p>${TERMO(c)}</p></div>
+      <label class="chk"><input type="checkbox" name="consent" required> Li e aceito o termo de consentimento da teleconsulta.</label>
+      ${rules.length ? html`<div class="termo pay"><b>Condições de pagamento · ${BRL(fee)}</b><ul>${rules.map(r => html`<li>${r}</li>`)}</ul>${c.pix_key ? html`<p>PIX: <b>${c.pix_key}</b>${c.pix_holder ? ' · ' + c.pix_holder : ''}</p>` : ''}${c.pay_instructions ? html`<p>${c.pay_instructions}</p>` : ''}</div>
+        <label class="chk"><input type="checkbox" name="terms" required> Aceito as condições de pagamento.</label>` : ''}
+      <div class="formerr hidden"></div>
+      <button class="btn primary lg block">Confirmar agendamento</button>
+    </form></div>`;
+}
+onForm('pubSignup', async d => { await db.fn('conta', { action: 'signup_paciente', name: d.name, email: d.email, password: d.password }); await Auth.login(d.email, d.password); toast('Conta criada!', 'ok'); go(d.back); router(); });
+onForm('pubLogin', async d => { await Auth.login(d.email, d.password); go(d.back); router(); });
+onForm('pubBook', async d => {
+  if (!cpfValid(d.cpf)) throw new Error('CPF inválido. Confira os números.');
+  await db.rpc('save_my_patient', { p_slug: d.slug, p_name: d.name, p_cpf: d.cpf, p_birth: d.birth, p_phone: d.phone });
+  const r = await db.rpc('book_online', { p_slug: d.slug, p_type: d.type, p_start: d.start, p_reason: d.reason || null, p_consent: !!d.consent, p_terms: !!d.terms });
+  await loadSession(true);
+  toast('Consulta agendada!', 'ok');
+  go('#/minha-area?nova=' + r.appointment_id);
+});
+
+route('/m/:slug/entrar', async ({ slug }) => {
+  const c = await pubClinic(slug); if (!c) { go('#/entrar'); return ''; }
+  applyBrand(c);
+  if (S.user) { go('#/minha-area'); return ''; }
+  return pubFrame(c, html`<div class="authbox card"><h1>Área do paciente</h1><p class="small muted">${c.name}</p>
+    <form data-form="login" class="stack"><input type="hidden" name="volta" value="#/minha-area">
+      <label class="fl">E-mail<input class="in" name="email" type="email" required></label>
+      <label class="fl">Senha<input class="in" name="password" type="password" required></label>
+      <div class="formerr hidden"></div><button class="btn primary block">Entrar</button></form>
+    <p class="small muted">Esqueceu a senha? Fale com o consultório${c.whatsapp ? html` pelo <a href="${waLink(c.whatsapp, 'Olá! Esqueci a senha da área do paciente.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}.</p>
+    <p class="small">Ainda não tem conta? <a href="#/m/${c.slug}">Agende sua primeira consulta</a>.</p></div>`);
+}, { shell: false });
+
+/* ===== MedConecta · área do paciente ===== */
+const roomOpen = a => ['confirmado', 'em_atendimento'].includes(a.status) && Date.now() >= +new Date(a.starts_at) - 30 * 60000 && Date.now() <= +new Date(a.ends_at) + 30 * 60000;
+
+route('/minha-area', async (_, q) => {
+  if (isStaff()) { go('#/painel'); return ''; }
+  if (!S.patients.length) {
+    return html`<div class="card center"><h1>Olá, ${S.user.user_metadata?.name?.split(' ')[0] || ''}!</h1><p class="muted">Você ainda não tem consultas. Use o link de agendamento enviado pelo seu médico para marcar a primeira.</p>${S.master ? html`<a class="btn primary" href="#/master">Ir ao painel master</a>` : ''}</div>`;
+  }
+  const pids = S.patients.map(p => p.id), cids = [...new Set(S.patients.map(p => p.clinic_id))];
+  const [clinics, appts, recs, docs, fbs] = await Promise.all([
+    db.list('clinics', { in: { id: cids } }),
+    db.list('appointments', { in: { patient_id: pids }, order: 'starts_at.desc', limit: 60 }),
+    db.list('receipts', { in: { patient_id: pids }, order: 'created_at' }),
+    db.list('documents', { in: { patient_id: pids }, order: 'created_at.desc' }),
+    db.list('feedback', { select: 'appointment_id' }),
+  ]);
+  const cm = Object.fromEntries(clinics.map(c => [c.id, c]));
+  if (clinics.length === 1) applyBrand(clinics[0]);
+  const fbSet = new Set(fbs.map(f => f.appointment_id));
+  const now = Date.now();
+  const upcoming = appts.filter(a => ['aguardando_pagamento', 'confirmado', 'em_atendimento'].includes(a.status) && +new Date(a.ends_at) + 30 * 60000 >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const past = appts.filter(a => !upcoming.includes(a));
+  after(() => { clearInterval(window.__patT); window.__patT = setInterval(() => { if (location.hash.startsWith('#/minha-area') && !document.getElementById('modal')) router(); else if (!location.hash.startsWith('#/minha-area')) clearInterval(window.__patT); }, 45000); });
+
+  const apCard = a => {
+    const c = cm[a.clinic_id] || {}, rs = recs.filter(r => r.appointment_id === a.id);
+    const sent = sum(rs.filter(r => r.status !== 'recusado'), r => r.amount), conf = sum(rs.filter(r => r.status === 'confirmado'), r => r.amount);
+    const fee = Number(a.fee), falta = Math.max(0, fee - sent);
+    const live = ['aguardando_pagamento', 'confirmado'].includes(a.status);
+    const due1 = new Date(+new Date(a.starts_at) - (c.first_due_hours || 24) * 3600000), due2 = new Date(+new Date(a.starts_at) - (c.second_due_min || 30) * 60000);
+    return html`<div class="card appt ${q.get('nova') === a.id ? 'flash' : ''}">
+      <div class="row between"><div><div class="small muted">${c.name}</div><h3>${a.type_name || 'Consulta online'}</h3><div><b>${fLong(a.starts_at)} às ${fTime(a.starts_at)}</b></div></div>${stPill(a)}</div>
+      ${a.pay_mode !== 'nenhum' && fee > 0 && live ? html`<div class="paybox">
+          <div class="row between"><b>Pagamento · ${BRL(fee)}</b><span class="small">${BRL(conf)} confirmado · ${BRL(sent - conf)} em análise</span></div>
+          ${falta > 0 ? html`<p class="small">${a.pay_mode === 'metade' ? html`1ª parte (${BRL(fee / 2)}) até <b>${fDT(due1)}</b> · 2ª parte (${BRL(fee / 2)}) até <b>${fDT(due2)}</b>` : html`Valor integral até <b>${fDT(due1)}</b>`}</p>
+            ${c.pix_key ? html`<div class="pix"><span>PIX: <b>${c.pix_key}</b>${c.pix_holder ? ' · ' + c.pix_holder : ''}</span><button class="btn sm" data-act="copy" data-text="${c.pix_key}">${icon('copy')} Copiar chave</button></div>` : ''}
+            ${c.pay_instructions ? html`<p class="tiny muted">${c.pay_instructions}</p>` : ''}
+            <button class="btn primary sm" data-act="pReceipt" data-id="${a.id}" data-fee="${fee}" data-sent="${sent}" data-mode="${a.pay_mode}">${icon('up')} Anexar comprovante</button>
+            ${c.auto_cancel ? html`<p class="tiny warn-t">Sem comprovante, a consulta é cancelada automaticamente ${c.auto_cancel_min} min antes.</p>` : ''}` : html`<p class="small ok-t">${icon('check')} Comprovantes enviados${sent > conf ? ' — aguardando a conferência do consultório' : ''}.</p>`}
+          ${rs.length ? html`<div class="list tight">${rs.map(r => html`<div class="li"><span class="grow small">${BRL(r.amount)}${r.installment ? ` · ${r.installment}ª parte` : ''} · ${fDate(r.created_at)}${r.response ? ' · ' + r.response : ''}</span><span class="pill ${r.status === 'confirmado' ? 'ok' : r.status === 'recusado' ? 'bad' : 'warn'}">${r.status === 'enviado' ? 'em análise' : r.status}</span><button class="btn sm ghost2" data-act="openFile" data-path="${r.file_path}">ver</button></div>`)}</div>` : ''}
+        </div>` : ''}
+      <div class="row">
+        ${roomOpen(a) ? html`<button class="btn primary" data-act="pEnter" data-id="${a.id}">${icon('video')} Entrar na consulta</button>` : live && a.status === 'confirmado' ? html`<span class="small muted">${icon('video')} O botão “Entrar na consulta” aparece 30 min antes.</span>` : ''}
+        ${live && +new Date(a.starts_at) - now > 2 * 3600000 ? html`<button class="btn sm ghost2" data-act="pCancel" data-id="${a.id}">Cancelar</button>` : ''}
+        ${c.whatsapp ? html`<a class="btn sm ghost2" target="_blank" rel="noopener" href="${waLink(c.whatsapp, `Olá! Sobre minha consulta de ${fDT(a.starts_at)}.`)}">${icon('wa')} Falar com o consultório</a>` : ''}
+        ${a.status === 'finalizada' && !fbSet.has(a.id) ? html`<button class="btn sm accent" data-act="pFeedback" data-id="${a.id}">${icon('star')} Avaliar atendimento</button>` : ''}
+      </div>
+      ${a.cancel_reason && a.status === 'cancelado' ? html`<p class="tiny muted">${a.cancel_reason}</p>` : ''}
+    </div>`;
+  };
+  return html`<div class="pagehead"><h1>Minha área</h1><button class="btn sm" data-act="pProfile">${icon('user')} Meus dados</button></div>
+    ${upcoming.length ? html`<h2 class="sect">Próximas consultas</h2>${upcoming.map(apCard)}` : html`<div class="card muted">Nenhuma consulta marcada.${clinics.map(c => html` <a href="#/m/${c.slug}">Agendar com ${c.doctor_name}</a>`)}</div>`}
+    <h2 class="sect">Documentos e exames</h2>
+    <div class="card">
+      ${docs.length ? html`<div class="list">${docs.map(d => html`<div class="li"><span class="fi2">${icon('file')}</span><span class="grow"><span class="t">${d.title}</span><span class="tiny muted">${d.uploaded_by === 'paciente' ? 'enviado por você' : 'enviado pelo consultório · ' + (cm[d.clinic_id]?.name || '')} · ${fDate(d.created_at)}</span></span><button class="btn sm" data-act="openFile" data-path="${d.file_path}">${icon('down')} Abrir</button>${d.uploaded_by === 'paciente' ? html`<button class="iconbtn" data-act="pDelDoc" data-id="${d.id}" data-path="${d.file_path}" aria-label="Excluir">${icon('trash')}</button>` : ''}</div>`)}</div>` : html`<p class="muted small">Receitas, atestados e pedidos que o médico enviar aparecem aqui.</p>`}
+      <div class="row" style="margin-top:10px">${S.patients.map(p => html`<button class="btn sm" data-act="pExam" data-pid="${p.id}" data-cid="${p.clinic_id}">${icon('up')} Enviar exame${S.patients.length > 1 ? ' · ' + (cm[p.clinic_id]?.doctor_name || '') : ''}</button>`)}</div>
+    </div>
+    ${past.length ? html`<h2 class="sect">Histórico</h2><div class="card"><div class="list">${past.map(a => html`<div class="li"><span class="grow"><span class="t">${a.type_name || 'Consulta'} · ${fDT(a.starts_at)}</span><span class="tiny muted">${cm[a.clinic_id]?.name || ''}</span></span>${stPill(a)}${a.status === 'finalizada' && !fbSet.has(a.id) ? html`<button class="btn sm accent" data-act="pFeedback" data-id="${a.id}">Avaliar</button>` : ''}</div>`)}</div></div>` : ''}`;
+}, { need: 'user' });
+
+act('pEnter', async el => { try { await db.rpc('patient_action', { p_appt: el.dataset.id, p_action: 'esperar' }); } catch (e) { if (!/abre|pagamento/.test(e.message)) throw e; toast(e.message, 'bad'); return; } go('#/sala/' + el.dataset.id); });
+act('pCancel', async el => { if (!await confirmBox('Cancelar esta consulta? Valores já pagos seguem a política do consultório.', 'Cancelar consulta', true)) return; await db.rpc('patient_action', { p_appt: el.dataset.id, p_action: 'cancelar' }); toast('Consulta cancelada.', 'ok'); router(); });
+act('pReceipt', async el => {
+  const fee = +el.dataset.fee, sent = +el.dataset.sent, half = el.dataset.mode === 'metade';
+  const inst = half ? (sent + 0.001 >= fee / 2 ? 2 : 1) : null, sug = half ? fee / 2 : Math.max(0, fee - sent);
+  const m = modal('Anexar comprovante', String(html`<form data-form="pReceiptSave" class="stack"><input type="hidden" name="id" value="${el.dataset.id}"><input type="hidden" name="inst" value="${inst || ''}">
+    ${half ? html`<p class="small">Este comprovante é da <b>${inst}ª parte</b>.</p>` : ''}
+    <label class="fl">Valor pago (R$)<input class="in" name="amount" inputmode="decimal" required value="${sug.toFixed(2).replace('.', ',')}"></label>
+    <label class="fl">Arquivo (foto ou PDF)<input class="in" name="file" type="file" accept="image/*,application/pdf" required></label>
+    <div class="formerr hidden"></div><button class="btn primary block">Enviar comprovante</button></form>`));
+});
+onForm('pReceiptSave', async (d, form) => {
+  const f = form.querySelector('[name=file]').files[0]; if (!checkFile(f)) return;
+  const amount = Number(String(d.amount).replace(/\./g, '').replace(',', '.')); if (!(amount > 0)) throw new Error('Informe o valor pago.');
+  const a = await db.one('appointments', { eq: { id: d.id } });
+  const path = `${a.clinic_id}/${a.patient_id}/comprovantes/${uid()}.${fileExt(f)}`;
+  await db.upload('arquivos', path, f);
+  await db.insert('receipts', { clinic_id: a.clinic_id, appointment_id: a.id, patient_id: a.patient_id, installment: d.inst ? +d.inst : null, amount, file_path: path });
+  closeModal(); toast('Comprovante enviado! O consultório vai conferir.', 'ok'); router();
+});
+act('pExam', async el => {
+  const m = modal('Enviar exame', String(html`<form data-form="pExamSave" class="stack"><input type="hidden" name="pid" value="${el.dataset.pid}"><input type="hidden" name="cid" value="${el.dataset.cid}">
+    <label class="fl">Nome do exame<input class="in" name="title" required placeholder="Ex.: Hemograma de 10/11"></label>
+    <label class="fl">Arquivo (foto ou PDF)<input class="in" name="file" type="file" accept="image/*,application/pdf" required></label>
+    <div class="formerr hidden"></div><button class="btn primary block">Enviar</button></form>`));
+});
+onForm('pExamSave', async (d, form) => {
+  const f = form.querySelector('[name=file]').files[0]; if (!checkFile(f, 25)) return;
+  const path = `${d.cid}/${d.pid}/exames/${uid()}.${fileExt(f)}`;
+  await db.upload('arquivos', path, f);
+  await db.insert('documents', { clinic_id: d.cid, patient_id: d.pid, title: d.title, kind: 'exame_paciente', file_path: path, uploaded_by: 'paciente' });
+  closeModal(); toast('Exame enviado ao consultório.', 'ok'); router();
+});
+act('pDelDoc', async el => { if (!await confirmBox('Excluir este exame?', 'Excluir', true)) return; await db.remove('documents', { id: el.dataset.id }); await db.delFile('arquivos', el.dataset.path); router(); });
+act('pFeedback', el => feedbackModal(el.dataset.id));
+function feedbackModal(id) {
+  const stars = n => html`<div class="stars" data-name="${n}">${[1, 2, 3, 4, 5].map(i => html`<button type="button" class="st" data-v="${i}">★</button>`)}<input type="hidden" name="${n}"></div>`;
+  const m = modal('Pesquisa de atendimento', String(html`<form data-form="fbSave" class="stack"><input type="hidden" name="id" value="${id}">
+    <label class="fl">1. Que nota você dá para o atendimento?${stars('rating')}</label>
+    <label class="fl">2. Foi fácil agendar, pagar e entrar na consulta?${stars('ease')}</label>
+    <label class="fl">3. O que podemos melhorar? (opcional)<textarea class="in" name="suggestion" rows="3"></textarea></label>
+    <div class="formerr hidden"></div><button class="btn primary block">Enviar avaliação</button></form>`));
+  m.querySelectorAll('.stars').forEach(s => s.querySelectorAll('.st').forEach(b => b.onclick = () => { s.querySelector('input').value = b.dataset.v; s.querySelectorAll('.st').forEach(x => x.classList.toggle('on', +x.dataset.v <= +b.dataset.v)); }));
+}
+onForm('fbSave', async d => { if (!d.rating) throw new Error('Escolha uma nota de 1 a 5.'); await db.rpc('send_feedback', { p_appt: d.id, p_rating: +d.rating, p_ease: d.ease ? +d.ease : null, p_suggestion: d.suggestion || null }); closeModal(); toast('Obrigado pela avaliação!', 'ok'); if (location.hash.startsWith('#/minha-area')) router(); else go('#/minha-area'); });
+act('pProfile', () => {
+  const p = S.patients[0];
+  modal('Meus dados', String(html`<form data-form="pProfileSave" class="stack">
+    <label class="fl">Nome completo<input class="in" name="name" required value="${p.name}"></label>
+    <label class="fl">Celular com WhatsApp<input class="in" name="phone" required value="${fPhone(p.phone)}"></label>
+    <p class="small muted">E-mail de acesso: ${S.user.email} · CPF: ${fCPF(p.cpf)}</p>
+    <div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>
+    <hr><form data-form="pPassword" class="stack"><h3>Trocar senha</h3><label class="fl">Nova senha (mín. 8)<input class="in" name="password" type="password" minlength="8" required></label><div class="formerr hidden"></div><button class="btn block">Trocar senha</button></form>`));
+});
+onForm('pProfileSave', async d => { if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.'); for (const p of S.patients) await db.update('patients', { id: p.id }, { name: d.name.trim(), phone: onlyDigits(d.phone) }); await loadSession(true); closeModal(); toast('Dados salvos.', 'ok'); router(); });
+onForm('pPassword', async d => { await db.req('/auth/v1/user', { method: 'PUT', body: { password: d.password } }); closeModal(); toast('Senha trocada.', 'ok'); });
+
+/* ===== MedConecta · painel do médico ===== */
+const pmap = async ids => { ids = [...new Set(ids.filter(Boolean))]; if (!ids.length) return {}; const l = await db.list('patients', { in: { id: ids } }); return Object.fromEntries(l.map(p => [p.id, p])); };
+const pageLink = () => siteUrl('/m/' + S.clinic.slug);
+
+/* ---------- início ---------- */
+route('/painel', async (_, q) => {
+  const c = S.clinic, t0 = startOfDay(new Date()), t1 = addDays(t0, 1);
+  const [today, pendRec, upcoming, nTypes, nAv] = await Promise.all([
+    db.list('appointments', { eq: { clinic_id: c.id }, gte: { starts_at: t0.toISOString() }, lt: { starts_at: t1.toISOString() }, order: 'starts_at' }),
+    db.list('receipts', { eq: { clinic_id: c.id, status: 'enviado' }, select: 'id,appointment_id,amount' }),
+    db.list('appointments', { eq: { clinic_id: c.id }, gte: { starts_at: t1.toISOString() }, in: { status: ['aguardando_pagamento', 'confirmado'] }, order: 'starts_at', limit: 8 }),
+    db.list('consult_types', { eq: { clinic_id: c.id, active: true }, select: 'id' }),
+    db.list('availability', { eq: { clinic_id: c.id }, select: 'id' }),
+  ]);
+  const pm = await pmap([...today, ...upcoming].map(a => a.patient_id));
+  const live = today.filter(a => a.status === 'em_atendimento'), waiting = today.filter(a => a.waiting_since && ['confirmado', 'aguardando_pagamento'].includes(a.status));
+  const next = today.filter(a => ['confirmado', 'aguardando_pagamento'].includes(a.status) && !waiting.includes(a) && +new Date(a.ends_at) >= Date.now());
+  const waitPay = [...today, ...upcoming].filter(a => a.status === 'aguardando_pagamento').length;
+  after(() => { clearInterval(window.__dashT); window.__dashT = setInterval(() => { if (location.hash.startsWith('#/painel') && !document.getElementById('modal')) router(); else if (!location.hash.startsWith('#/painel')) clearInterval(window.__dashT); }, 25000); });
+  const row = (a, extra) => html`<div class="li"><b class="small tm">${fTime(a.starts_at)}</b><a class="grow" href="#/consulta/${a.id}"><span class="t">${pm[a.patient_id]?.name || 'Paciente'}</span><span class="tiny muted">${a.type_name || ''}${extra ? ' · ' + extra : ''}</span></a>${stPill(a)}
+    ${['confirmado', 'em_atendimento', 'aguardando_pagamento'].includes(a.status) ? html`<button class="btn accent sm" data-act="startCall" data-id="${a.id}">${icon('video')} ${a.status === 'em_atendimento' ? 'Voltar à chamada' : 'Atender'}</button>` : ''}</div>`;
+  const checklist = [
+    [!!c.logo_path, 'Enviar a logomarca e escolher as cores', '#/meu-consultorio'],
+    [!!c.bio, 'Escrever a apresentação da página', '#/meu-consultorio'],
+    [nTypes.length > 0, 'Conferir consultas e valores', '#/servicos'],
+    [nAv.length > 0, 'Definir os horários de atendimento', '#/horarios'],
+    [c.pay_mode === 'nenhum' || !!c.pix_key, 'Cadastrar a chave PIX e as regras de pagamento', '#/pagamentos'],
+  ];
+  const todo = checklist.filter(x => !x[0]);
+  return html`<div class="pagehead"><h1>Olá, ${c.doctor_name.split(' ').slice(0, 2).join(' ')}</h1><a class="btn primary" href="#/agenda?novo=1">${icon('plus')} Nova consulta</a></div>
+    ${q.get('novo') ? html`<div class="card hi"><h2>Seu consultório online está criado! 🎉</h2><p>Siga os passos abaixo para deixar a página com a sua cara e comece a divulgar o link.</p></div>` : ''}
+    <div class="card linkcard"><div class="grow"><div class="small muted">Seu link de agendamento</div><b class="lnk">${pageLink()}</b></div>
+      <div class="row"><button class="btn sm" data-act="copy" data-text="${pageLink()}">${icon('copy')} Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Agende sua consulta online comigo: ' + pageLink())}">${icon('wa')} Enviar</a><a class="btn sm" href="#/m/${c.slug}" target="_blank">${icon('ext')} Abrir</a></div></div>
+    ${todo.length ? html`<div class="card"><h2>Deixe seu consultório pronto (${checklist.length - todo.length}/${checklist.length})</h2><div class="list">${checklist.map(x => html`<a class="li" href="${x[2]}"><span class="ck ${x[0] ? 'on' : ''}">${icon('check')}</span><span class="grow ${x[0] ? 'muted strike' : ''}">${x[1]}</span>${icon('chev')}</a>`)}</div></div>` : ''}
+    <div class="grid g4" style="margin:14px 0">
+      <div class="card kpi"><div class="l">Em atendimento</div><div class="v">${live.length}</div></div>
+      <div class="card kpi"><div class="l">Na sala de espera</div><div class="v acc">${waiting.length}</div></div>
+      <a class="card kpi" href="#/agenda"><div class="l">Consultas hoje</div><div class="v">${today.filter(a => a.status !== 'cancelado').length}</div></a>
+      <a class="card kpi" href="#/financeiro"><div class="l">Comprovantes a conferir</div><div class="v ${pendRec.length ? 'warn-t' : ''}">${pendRec.length}</div></a>
+    </div>
+    <div class="card"><div class="row between"><h2>Hoje no consultório virtual</h2><span class="tiny muted">atualiza sozinho</span></div>
+      ${live.length ? html`<h3 class="sub">Em atendimento</h3><div class="list">${live.map(a => row(a, a.started_at ? 'desde ' + fTime(a.started_at) : ''))}</div>` : ''}
+      ${waiting.length ? html`<h3 class="sub">Sala de espera</h3><div class="list">${waiting.map(a => row(a, 'aguardando desde ' + fTime(a.waiting_since)))}</div>` : ''}
+      ${next.length ? html`<h3 class="sub">Próximas de hoje</h3><div class="list">${next.map(a => row(a, ''))}</div>` : ''}
+      ${!live.length && !waiting.length && !next.length ? html`<div class="empty">${icon('video')}<div>Nenhuma teleconsulta pendente para hoje.</div></div>` : ''}
+    </div>
+    <div class="card"><div class="row between"><h2>Próximos dias</h2>${waitPay ? html`<span class="pill warn">${waitPay} aguardando pagamento</span>` : ''}</div>
+      ${upcoming.length ? html`<div class="list">${upcoming.map(a => html`<a class="li" href="#/consulta/${a.id}"><span class="grow"><span class="t">${pm[a.patient_id]?.name || ''}</span><span class="tiny muted">${fLong(a.starts_at)} · ${fTime(a.starts_at)} · ${a.type_name || ''}</span></span>${stPill(a)}</a>`)}</div>` : html`<p class="muted small">Nada marcado para os próximos dias.</p>`}</div>`;
+}, { need: 'staff' });
+
+act('startCall', async el => {
+  const a = await db.one('appointments', { eq: { id: el.dataset.id } });
+  if (a.status === 'aguardando_pagamento' && !await confirmBox('O pagamento desta consulta ainda não foi confirmado. Atender mesmo assim?', 'Atender assim mesmo')) return;
+  if (a.status !== 'em_atendimento') await db.update('appointments', { id: a.id }, { status: 'em_atendimento', started_at: a.started_at || new Date().toISOString() });
+  go('#/sala/' + a.id);
+});
+
+/* ---------- agenda ---------- */
+route('/agenda', async (_, q) => {
+  const c = S.clinic;
+  const day = q.get('d') ? parseYmd(q.get('d')) : startOfDay(new Date());
+  const from = addDays(day, -((day.getDay() + 6) % 7)), to = addDays(from, 7);
+  const [appts, blocks] = await Promise.all([
+    db.list('appointments', { eq: { clinic_id: c.id }, gte: { starts_at: from.toISOString() }, lt: { starts_at: to.toISOString() }, order: 'starts_at' }),
+    db.list('blocks', { eq: { clinic_id: c.id }, gte: { ends_at: from.toISOString() }, lt: { starts_at: to.toISOString() }, order: 'starts_at' }),
+  ]);
+  const pm = await pmap(appts.map(a => a.patient_id));
+  const showCanc = q.get('c') === '1';
+  if (q.get('novo')) after(() => ACTS.newAppt());
+  const days = [...Array(7)].map((_, i) => addDays(from, i));
+  return html`<div class="pagehead"><h1>Agenda</h1><div class="row"><button class="btn" data-act="newBlock">${icon('lock')} Bloquear horário</button><button class="btn primary" data-act="newAppt">${icon('plus')} Nova consulta</button></div></div>
+    <div class="card"><div class="weeknav"><a class="btn sm" href="#/agenda?d=${ymd(addDays(from, -7))}">${icon('chevl')}</a><b>${fDate(from)} a ${fDate(addDays(from, 6))}</b><a class="btn sm" href="#/agenda?d=${ymd(addDays(from, 7))}">${icon('chev')}</a><a class="btn sm ghost2" href="#/agenda">Hoje</a>
+      <label class="chk small"><input type="checkbox" ${showCanc ? 'checked' : ''} onchange="location.hash='#/agenda?d=${ymd(from)}'+(this.checked?'&c=1':'')"> mostrar canceladas</label></div>
+      ${days.map(d => {
+        const list = appts.filter(a => ymd(a.starts_at) === ymd(d) && (showCanc || a.status !== 'cancelado'));
+        const bl = blocks.filter(b => ymd(b.starts_at) <= ymd(d) && ymd(b.ends_at) >= ymd(d));
+        return html`<div class="aday ${ymd(d) === ymd(new Date()) ? 'today' : ''}"><div class="adh">${fLong(d)}</div>
+          ${bl.map(b => html`<div class="li blk"><span class="grow small">${icon('lock')} Bloqueado ${fTime(b.starts_at)}–${fTime(b.ends_at)}${b.reason ? ' · ' + b.reason : ''}</span><button class="iconbtn" data-act="delBlock" data-id="${b.id}" aria-label="Remover bloqueio">${icon('trash')}</button></div>`)}
+          ${list.length ? list.map(a => html`<a class="li" href="#/consulta/${a.id}"><b class="small tm">${fTime(a.starts_at)}</b><span class="grow"><span class="t">${pm[a.patient_id]?.name || ''}</span><span class="tiny muted">${a.type_name || ''} · ${BRL(a.fee)}</span></span>${stPill(a)}</a>`) : !bl.length ? html`<div class="tiny muted pad">Sem consultas</div>` : ''}</div>`;
+      })}</div>`;
+}, { need: 'staff' });
+
+act('newAppt', async () => {
+  const [types, pats] = await Promise.all([db.list('consult_types', { eq: { clinic_id: S.clinic.id, active: true }, order: 'sort' }), db.list('patients', { eq: { clinic_id: S.clinic.id }, order: 'name', select: 'id,name' })]);
+  modal('Nova consulta online', String(html`<form data-form="saveAppt" class="stack">
+    <label class="fl">Paciente<select class="in" name="patient_id"><option value="">+ Paciente novo (preencha abaixo)</option>${pats.map(p => html`<option value="${p.id}">${p.name}</option>`)}</select></label>
+    <div class="grid g2 collapse" id="newpat"><label class="fl">Nome do paciente novo<input class="in" name="name"></label><label class="fl">WhatsApp<input class="in" name="phone"></label><label class="fl span2">E-mail (opcional)<input class="in" name="email" type="email"></label></div>
+    <label class="fl">Tipo de consulta<select class="in" name="type" required>${types.map(t => html`<option value="${t.id}" data-p="${t.price}" data-d="${t.duration_min}">${t.name} · ${t.duration_min} min · ${BRL(t.price)}</option>`)}</select></label>
+    <div class="grid g2"><label class="fl">Data<input class="in" type="date" name="date" required value="${ymd(new Date())}"></label><label class="fl">Hora<input class="in" type="time" name="time" required></label></div>
+    <label class="chk"><input type="checkbox" name="paid"> Pagamento já combinado/recebido (marca como confirmada)</label>
+    <div class="formerr hidden"></div><button class="btn primary block">Agendar</button></form>`));
+});
+onForm('saveAppt', async d => {
+  let pid = d.patient_id;
+  if (!pid) { if (!d.name || d.name.trim().length < 3) throw new Error('Escolha um paciente ou informe o nome do paciente novo.'); pid = (await db.insert('patients', { clinic_id: S.clinic.id, name: d.name.trim(), phone: onlyDigits(d.phone) || null, email: d.email || null })).id; }
+  const t = await db.one('consult_types', { eq: { id: d.type } });
+  const st = new Date(`${d.date}T${d.time}`), en = new Date(+st + t.duration_min * 60000);
+  const clash = await db.list('appointments', { eq: { clinic_id: S.clinic.id }, lt: { starts_at: en.toISOString() }, gt: { ends_at: st.toISOString() }, neq: { status: 'cancelado' }, select: 'id' });
+  if (clash.length && !await confirmBox('Já existe consulta nesse horário. Agendar mesmo assim?', 'Agendar')) return;
+  const pay = d.paid || Number(t.price) === 0 || S.clinic.pay_mode === 'nenhum';
+  const a = await db.insert('appointments', { clinic_id: S.clinic.id, patient_id: pid, consult_type_id: t.id, type_name: t.name, starts_at: st.toISOString(), ends_at: en.toISOString(), fee: t.price, pay_mode: pay ? 'nenhum' : S.clinic.pay_mode, status: pay ? 'confirmado' : 'aguardando_pagamento', booked_by_patient: false });
+  closeModal(); toast('Consulta agendada.', 'ok'); go('#/consulta/' + a.id);
+});
+act('newBlock', () => modal('Bloquear horário', String(html`<form data-form="saveBlock" class="stack">
+  <div class="grid g2"><label class="fl">De (data)<input class="in" type="date" name="d1" required value="${ymd(new Date())}"></label><label class="fl">Hora<input class="in" type="time" name="h1" value="00:00"></label>
+  <label class="fl">Até (data)<input class="in" type="date" name="d2" required value="${ymd(new Date())}"></label><label class="fl">Hora<input class="in" type="time" name="h2" value="23:59"></label></div>
+  <label class="fl">Motivo (opcional)<input class="in" name="reason" placeholder="Férias, congresso…"></label><div class="formerr hidden"></div><button class="btn primary block">Bloquear</button></form>`)));
+onForm('saveBlock', async d => { const s = new Date(`${d.d1}T${d.h1 || '00:00'}`), e = new Date(`${d.d2}T${d.h2 || '23:59'}`); if (e <= s) throw new Error('O fim precisa ser depois do início.'); await db.insert('blocks', { clinic_id: S.clinic.id, starts_at: s.toISOString(), ends_at: e.toISOString(), reason: d.reason || null }); closeModal(); toast('Horário bloqueado: não aparece mais para agendamento.', 'ok'); router(); });
+act('delBlock', async el => { if (!await confirmBox('Remover este bloqueio?', 'Remover')) return; await db.remove('blocks', { id: el.dataset.id }); router(); });
+
+/* ---------- detalhe da consulta ---------- */
+route('/consulta/:id', async ({ id }) => {
+  const a = await db.one('appointments', { eq: { id } }); if (!a) return html`<div class="card">Consulta não encontrada.</div>`;
+  const [p, recs, note, docs, fb] = await Promise.all([db.one('patients', { eq: { id: a.patient_id } }), db.list('receipts', { eq: { appointment_id: id }, order: 'created_at' }), db.one('consult_notes', { eq: { appointment_id: id } }), db.list('documents', { eq: { appointment_id: id }, order: 'created_at' }), db.one('feedback', { eq: { appointment_id: id } })]);
+  const conf = sum(recs.filter(r => r.status === 'confirmado'), r => r.amount), sent = sum(recs.filter(r => r.status !== 'recusado'), r => r.amount);
+  const open = ['aguardando_pagamento', 'confirmado', 'em_atendimento'].includes(a.status);
+  return html`<div class="pagehead"><div class="row"><button class="iconbtn" data-act="back" aria-label="Voltar">${icon('back')}</button><h1>${p?.name || 'Paciente'}</h1>${stPill(a)}</div>
+    <div class="row">${open ? html`<button class="btn accent" data-act="startCall" data-id="${a.id}">${icon('video')} ${a.status === 'em_atendimento' ? 'Voltar à chamada' : 'Atender agora'}</button>` : ''}</div></div>
+    <div class="grid g2 collapse">
+      <div class="card"><h2>Consulta</h2><dl class="dl"><dt>Data</dt><dd>${fLong(a.starts_at)}, ${fTime(a.starts_at)}–${fTime(a.ends_at)}</dd><dt>Tipo</dt><dd>${a.type_name || '—'}</dd><dt>Valor</dt><dd>${BRL(a.fee)} · ${PAYMODE[a.pay_mode] || ''}</dd>
+        <dt>Termo</dt><dd>${a.consent_at ? 'aceito em ' + fDT(a.consent_at) : 'não registrado (agendada pela equipe)'}</dd>${a.reason ? html`<dt>Motivo</dt><dd>${a.reason}</dd>` : ''}${a.waiting_since ? html`<dt>Sala de espera</dt><dd>desde ${fTime(a.waiting_since)}</dd>` : ''}${a.cancel_reason ? html`<dt>Cancelamento</dt><dd>${a.cancel_reason}</dd>` : ''}</dl>
+        <div class="row">${open ? html`<button class="btn sm" data-act="apStatus" data-id="${a.id}" data-s="finalizada">${icon('check')} Finalizar</button><button class="btn sm" data-act="apStatus" data-id="${a.id}" data-s="faltou">Marcar falta</button><button class="btn sm danger" data-act="apStatus" data-id="${a.id}" data-s="cancelado">Cancelar</button>` : html`<button class="btn sm" data-act="apReopen" data-id="${a.id}">Reabrir</button>`}</div></div>
+      <div class="card"><h2>Paciente</h2><dl class="dl"><dt>WhatsApp</dt><dd>${p?.phone ? html`<a target="_blank" rel="noopener" href="${waLink(p.phone, `Olá, ${p.name.split(' ')[0]}! Aqui é do consultório ${S.clinic.name}.`)}">${fPhone(p.phone)}</a>` : '—'}</dd><dt>E-mail</dt><dd>${p?.email || '—'}</dd><dt>CPF</dt><dd>${fCPF(p?.cpf) || '—'}</dd><dt>Nascimento</dt><dd>${fDate(p?.birth_date) || '—'}</dd></dl><a class="btn sm" href="#/paciente/${a.patient_id}">Abrir ficha</a>
+        ${p?.phone && open ? html`<a class="btn sm" target="_blank" rel="noopener" href="${waLink(p.phone, `Olá, ${p.name.split(' ')[0]}! Sua consulta online com ${S.clinic.doctor_name} é em ${fDT(a.starts_at)}. Entre pela sua área do paciente: ${siteUrl('/m/' + S.clinic.slug + '/entrar')}`)}">${icon('wa')} Lembrete</a>` : ''}</div>
+    </div>
+    <div class="card"><div class="row between"><h2>Pagamento</h2><span class="small">${BRL(conf)} confirmado de ${BRL(a.fee)}${a.pay_mode !== 'nenhum' ? ' · mínimo para confirmar: ' + BRL(depositOf(a)) : ''}</span></div>
+      ${recs.length ? html`<div class="list">${recs.map(r => html`<div class="li"><span class="grow"><span class="t">${BRL(r.amount)}${r.installment ? ` · ${r.installment}ª parte` : ''}</span><span class="tiny muted">${r.sent_by === 'paciente' ? 'enviado pelo paciente' : 'lançado pela equipe'} · ${fDT(r.created_at)}${r.response ? ' · ' + r.response : ''}</span></span><span class="pill ${r.status === 'confirmado' ? 'ok' : r.status === 'recusado' ? 'bad' : 'warn'}">${r.status}</span><button class="btn sm" data-act="openFile" data-path="${r.file_path}">Ver</button>${r.status !== 'confirmado' ? html`<button class="btn sm ok" data-act="recSet" data-id="${r.id}" data-s="confirmado">Confirmar</button>` : ''}${r.status !== 'recusado' ? html`<button class="btn sm ghost2" data-act="recSet" data-id="${r.id}" data-s="recusado">Recusar</button>` : ''}</div>`)}</div>` : html`<p class="muted small">Nenhum comprovante ainda.</p>`}
+      <button class="btn sm" data-act="recStaff" data-id="${a.id}">${icon('up')} Lançar comprovante recebido</button>
+      ${a.pay_mode !== 'nenhum' && open ? html`<button class="btn sm ghost2" data-act="apNoPay" data-id="${a.id}">Dispensar pagamento antecipado</button>` : ''}</div>
+    <div class="card"><h2>Anotações da consulta</h2><p class="tiny muted">Só a equipe do consultório vê. Salva sozinho.</p><textarea class="in notes" id="apNote" data-id="${a.id}" rows="7" placeholder="Queixa, história, conduta…">${note?.text || ''}</textarea><div class="tiny muted" id="noteSt"></div></div>
+    <div class="card"><div class="row between"><h2>Documentos para o paciente</h2><button class="btn sm primary" data-act="docSend" data-pid="${a.patient_id}" data-aid="${a.id}">${icon('up')} Enviar documento</button></div>
+      ${docs.length ? html`<div class="list">${docs.map(d => docRow(d))}</div>` : html`<p class="muted small">Receitas, atestados e pedidos de exame (assinados digitalmente) enviados aqui aparecem na área do paciente.</p>`}</div>
+    ${fb ? html`<div class="card"><h2>Avaliação do paciente</h2><p>${'★'.repeat(fb.rating)}${'☆'.repeat(5 - fb.rating)} atendimento${fb.ease ? html` · ${'★'.repeat(fb.ease)} facilidade` : ''}</p>${fb.suggestion ? html`<p class="small">“${fb.suggestion}”</p>` : ''}</div>` : ''}`;
+}, { need: 'staff', nav: 'agenda' });
+const DOCK = { receita: 'Receita', atestado: 'Atestado', pedido_exame: 'Pedido de exame', laudo: 'Laudo', documento: 'Documento', exame_paciente: 'Exame do paciente' };
+const docRow = d => html`<div class="li"><span class="fi2">${icon('file')}</span><span class="grow"><span class="t">${d.title}</span><span class="tiny muted">${DOCK[d.kind]} · ${d.uploaded_by === 'paciente' ? 'enviado pelo paciente' : 'enviado ao paciente'} · ${fDT(d.created_at)}</span></span><button class="btn sm" data-act="openFile" data-path="${d.file_path}">Abrir</button><button class="iconbtn" data-act="docDel" data-id="${d.id}" data-path="${d.file_path}" aria-label="Excluir">${icon('trash')}</button></div>`;
+document.addEventListener('input', e => {
+  if (e.target.id !== 'apNote') return;
+  clearTimeout(window.__noteT); const el = e.target; document.getElementById('noteSt').textContent = 'salvando…';
+  window.__noteT = setTimeout(async () => { try { await db.upsert('consult_notes', { appointment_id: el.dataset.id, clinic_id: S.clinic.id, text: el.value, updated_at: new Date().toISOString() }, 'appointment_id'); const s = document.getElementById('noteSt'); if (s) s.textContent = 'salvo às ' + fTime(new Date()); } catch (err) { toast(err.message, 'bad'); } }, 800);
+});
+act('apStatus', async el => {
+  const s = el.dataset.s, L = { finalizada: 'Finalizar a consulta?', faltou: 'Marcar que o paciente faltou?', cancelado: 'Cancelar esta consulta? O horário volta a ficar livre.' };
+  if (!await confirmBox(L[s], 'Confirmar', s === 'cancelado')) return;
+  const patch = { status: s }; if (s === 'finalizada') patch.finished_at = new Date().toISOString(); if (s === 'cancelado') { patch.cancelled_at = new Date().toISOString(); patch.cancel_reason = 'Cancelada pelo consultório'; }
+  await db.update('appointments', { id: el.dataset.id }, patch); toast('Pronto.', 'ok'); router();
+});
+act('apReopen', async el => { await db.update('appointments', { id: el.dataset.id }, { status: 'confirmado', cancelled_at: null, cancel_reason: null, finished_at: null }); router(); });
+act('apNoPay', async el => { if (!await confirmBox('Dispensar o pagamento antecipado desta consulta? Ela fica confirmada e não é cancelada automaticamente.', 'Dispensar')) return; await db.update('appointments', { id: el.dataset.id }, { pay_mode: 'nenhum', status: 'confirmado' }); router(); });
+act('recSet', async el => {
+  let response = null; if (el.dataset.s === 'recusado') { response = await askText('Recusar comprovante', 'Motivo (o paciente vê)', { value: 'Comprovante ilegível ou valor diferente', ok: 'Recusar' }); if (response === null) return; }
+  await db.update('receipts', { id: el.dataset.id }, { status: el.dataset.s, response, reviewed_at: new Date().toISOString(), reviewed_by: S.user.id }); toast(el.dataset.s === 'confirmado' ? 'Pagamento confirmado.' : 'Comprovante recusado.', 'ok'); router();
+});
+act('recStaff', async el => {
+  const a = await db.one('appointments', { eq: { id: el.dataset.id } });
+  modal('Lançar comprovante', String(html`<form data-form="recStaffSave" class="stack"><input type="hidden" name="id" value="${a.id}">
+    <label class="fl">Valor (R$)<input class="in" name="amount" required value="${(Number(a.fee) - 0).toFixed(2).replace('.', ',')}"></label>
+    <label class="fl">Parte<select class="in" name="inst"><option value="">Única</option><option value="1">1ª parte</option><option value="2">2ª parte</option></select></label>
+    <label class="fl">Arquivo<input class="in" type="file" name="file" accept="image/*,application/pdf" required></label><div class="formerr hidden"></div><button class="btn primary block">Lançar como confirmado</button></form>`));
+});
+onForm('recStaffSave', async (d, form) => {
+  const f = form.querySelector('[name=file]').files[0]; if (!checkFile(f)) return;
+  const a = await db.one('appointments', { eq: { id: d.id } }), amount = Number(String(d.amount).replace(/\./g, '').replace(',', '.'));
+  const path = `${a.clinic_id}/${a.patient_id}/comprovantes/${uid()}.${fileExt(f)}`; await db.upload('arquivos', path, f);
+  await db.insert('receipts', { clinic_id: a.clinic_id, appointment_id: a.id, patient_id: a.patient_id, amount, installment: d.inst ? +d.inst : null, file_path: path, status: 'confirmado', sent_by: 'equipe', reviewed_at: new Date().toISOString(), reviewed_by: S.user.id });
+  closeModal(); toast('Comprovante lançado.', 'ok'); router();
+});
+act('docSend', el => modal('Enviar documento ao paciente', String(html`<form data-form="docSave" class="stack"><input type="hidden" name="pid" value="${el.dataset.pid}"><input type="hidden" name="aid" value="${el.dataset.aid || ''}">
+  <label class="fl">Tipo<select class="in" name="kind">${['receita', 'atestado', 'pedido_exame', 'laudo', 'documento'].map(k => html`<option value="${k}">${DOCK[k]}</option>`)}</select></label>
+  <label class="fl">Título<input class="in" name="title" required placeholder="Ex.: Receita de 30/11"></label>
+  <label class="fl">Arquivo (PDF assinado ou imagem)<input class="in" type="file" name="file" accept="application/pdf,image/*" required></label>
+  <p class="tiny muted">Documentos com validade (receitas, atestados) devem ir assinados digitalmente (ICP-Brasil).</p>
+  <div class="formerr hidden"></div><button class="btn primary block">Enviar para a área do paciente</button></form>`)));
+onForm('docSave', async (d, form) => {
+  const f = form.querySelector('[name=file]').files[0]; if (!checkFile(f, 25)) return;
+  const path = `${S.clinic.id}/${d.pid}/documentos/${uid()}.${fileExt(f)}`; await db.upload('arquivos', path, f);
+  await db.insert('documents', { clinic_id: S.clinic.id, patient_id: d.pid, appointment_id: d.aid || null, title: d.title, kind: d.kind, file_path: path, uploaded_by: 'medico' });
+  closeModal(); toast('Documento disponível na área do paciente.', 'ok'); router();
+});
+act('docDel', async el => { if (!await confirmBox('Excluir este documento? O paciente deixa de ver.', 'Excluir', true)) return; await db.remove('documents', { id: el.dataset.id }); await db.delFile('arquivos', el.dataset.path); router(); });
+
+/* ---------- pacientes ---------- */
+route('/pacientes', async (_, q) => {
+  const busca = (q.get('q') || '').trim();
+  const list = await db.list('patients', { eq: { clinic_id: S.clinic.id }, order: 'name', ...(busca ? { or: `(name.ilike.*${busca.replace(/[,()*]/g, '')}*,phone.ilike.*${onlyDigits(busca) || 'x'}*,cpf.ilike.*${onlyDigits(busca) || 'x'}*)` } : {}), limit: 300 });
+  return html`<div class="pagehead"><h1>Pacientes</h1></div>
+    <div class="card"><form class="row" onsubmit="event.preventDefault();location.hash='#/pacientes?q='+encodeURIComponent(this.q.value)"><input class="in grow" name="q" placeholder="Buscar por nome, CPF ou telefone" value="${busca}"><button class="btn">${icon('search')}</button></form>
+    ${list.length ? html`<div class="list">${list.map(p => html`<a class="li" href="#/paciente/${p.id}"><span class="av">${initials(p.name)}</span><span class="grow"><span class="t">${p.name}</span><span class="tiny muted">${fPhone(p.phone)}${p.user_id ? ' · tem acesso à área do paciente' : ''}</span></span>${icon('chev')}</a>`)}</div>` : html`<div class="empty">${icon('users')}<div>${busca ? 'Nenhum paciente encontrado.' : 'Os pacientes aparecem aqui assim que agendarem pela sua página.'}</div></div>`}</div>`;
+}, { need: 'staff' });
+
+route('/paciente/:id', async ({ id }) => {
+  const p = await db.one('patients', { eq: { id } }); if (!p) return html`<div class="card">Paciente não encontrado.</div>`;
+  const [appts, docs] = await Promise.all([db.list('appointments', { eq: { patient_id: id }, order: 'starts_at.desc' }), db.list('documents', { eq: { patient_id: id }, order: 'created_at.desc' })]);
+  return html`<div class="pagehead"><div class="row"><button class="iconbtn" data-act="back" aria-label="Voltar">${icon('back')}</button><h1>${p.name}</h1></div><div class="row"><button class="btn" data-act="patEdit" data-id="${p.id}">${icon('edit')} Editar</button>${p.user_id ? html`<button class="btn" data-act="patPw" data-id="${p.id}">${icon('lock')} Nova senha</button>` : ''}</div></div>
+    <div class="card"><dl class="dl"><dt>WhatsApp</dt><dd>${p.phone ? html`<a target="_blank" rel="noopener" href="${waLink(p.phone, '')}">${fPhone(p.phone)}</a>` : '—'}</dd><dt>E-mail</dt><dd>${p.email || '—'}</dd><dt>CPF</dt><dd>${fCPF(p.cpf) || '—'}</dd><dt>Nascimento</dt><dd>${fDate(p.birth_date) || '—'}</dd><dt>Acesso</dt><dd>${p.user_id ? 'tem conta na área do paciente' : 'sem conta (cadastrado pela equipe)'}</dd>${p.notes ? html`<dt>Observações</dt><dd>${p.notes}</dd>` : ''}</dl></div>
+    <div class="card"><h2>Consultas (${appts.length})</h2>${appts.length ? html`<div class="list">${appts.map(a => html`<a class="li" href="#/consulta/${a.id}"><span class="grow"><span class="t">${a.type_name || 'Consulta'}</span><span class="tiny muted">${fDT(a.starts_at)} · ${BRL(a.fee)}</span></span>${stPill(a)}</a>`)}</div>` : html`<p class="muted small">Nenhuma consulta.</p>`}</div>
+    <div class="card"><div class="row between"><h2>Documentos e exames</h2><button class="btn sm primary" data-act="docSend" data-pid="${p.id}">${icon('up')} Enviar documento</button></div>${docs.length ? html`<div class="list">${docs.map(docRow)}</div>` : html`<p class="muted small">Nada por aqui ainda.</p>`}</div>`;
+}, { need: 'staff', nav: 'pacientes' });
+act('patEdit', async el => {
+  const p = await db.one('patients', { eq: { id: el.dataset.id } });
+  modal('Editar paciente', String(html`<form data-form="patSave" class="stack"><input type="hidden" name="id" value="${p.id}">
+    <label class="fl">Nome<input class="in" name="name" required value="${p.name}"></label><div class="grid g2 collapse"><label class="fl">WhatsApp<input class="in" name="phone" value="${fPhone(p.phone)}"></label><label class="fl">CPF<input class="in" name="cpf" value="${fCPF(p.cpf)}"></label>
+    <label class="fl">Nascimento<input class="in" type="date" name="birth_date" value="${p.birth_date || ''}"></label><label class="fl">E-mail${p.user_id ? ' (login do paciente)' : ''}<input class="in" name="email" type="email" value="${p.email || ''}" ${p.user_id ? 'readonly' : ''}></label></div>
+    <label class="fl">Observações internas<textarea class="in" name="notes" rows="2">${p.notes || ''}</textarea></label><div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>`));
+});
+onForm('patSave', async d => { await db.update('patients', { id: d.id }, { name: d.name.trim(), phone: onlyDigits(d.phone) || null, cpf: onlyDigits(d.cpf) || null, birth_date: d.birth_date || null, email: d.email || null, notes: d.notes || null }); closeModal(); toast('Salvo.', 'ok'); router(); });
+act('patPw', async el => {
+  const pw = await askText('Nova senha do paciente', 'Nova senha (mín. 8 caracteres)', { value: 'Mc' + Math.random().toString(36).slice(2, 8) + '!', ok: 'Definir senha' }); if (!pw) return;
+  await db.fn('conta', { action: 'definir_senha', patient_id: el.dataset.id, password: pw });
+  const p = await db.one('patients', { eq: { id: el.dataset.id } });
+  modal('Senha definida', String(html`<p>Nova senha de <b>${p.name}</b>: <code>${pw}</code></p>${p.phone ? html`<a class="btn primary block" target="_blank" rel="noopener" href="${waLink(p.phone, `Olá, ${p.name.split(' ')[0]}! Sua nova senha da área do paciente (${S.clinic.name}) é: ${pw}\nEntre em ${siteUrl('/m/' + S.clinic.slug + '/entrar')} com o e-mail ${p.email}.`)}">${icon('wa')} Enviar pelo WhatsApp</a>` : ''}`));
+});
+
+/* ---------- financeiro ---------- */
+route('/financeiro', async (_, q) => {
+  const mo = q.get('m') || ymd(new Date()).slice(0, 7), [y, m] = mo.split('-').map(Number);
+  const from = new Date(y, m - 1, 1), to = new Date(y, m, 1);
+  const [pend, monthRec, monthAp] = await Promise.all([
+    db.list('receipts', { eq: { clinic_id: S.clinic.id, status: 'enviado' }, order: 'created_at' }),
+    db.list('receipts', { eq: { clinic_id: S.clinic.id, status: 'confirmado' }, gte: { created_at: from.toISOString() }, lt: { created_at: to.toISOString() } }),
+    db.list('appointments', { eq: { clinic_id: S.clinic.id }, gte: { starts_at: from.toISOString() }, lt: { starts_at: to.toISOString() }, select: 'id,status,fee' }),
+  ]);
+  const pm = await pmap(pend.map(r => r.patient_id));
+  const prev = ymd(new Date(y, m - 2, 1)).slice(0, 7), next = ymd(new Date(y, m, 1)).slice(0, 7);
+  return html`<div class="pagehead"><h1>Financeiro</h1></div>
+    <div class="card"><h2>Comprovantes para conferir (${pend.length})</h2>${pend.length ? html`<div class="list">${pend.map(r => html`<div class="li"><span class="grow"><a class="t" href="#/consulta/${r.appointment_id}">${pm[r.patient_id]?.name || ''}</a><span class="tiny muted">${BRL(r.amount)}${r.installment ? ` · ${r.installment}ª parte` : ''} · ${fDT(r.created_at)}</span></span><button class="btn sm" data-act="openFile" data-path="${r.file_path}">Ver</button><button class="btn sm ok" data-act="recSet" data-id="${r.id}" data-s="confirmado">Confirmar</button><button class="btn sm ghost2" data-act="recSet" data-id="${r.id}" data-s="recusado">Recusar</button></div>`)}</div>` : html`<p class="muted small">Tudo conferido.</p>`}</div>
+    <div class="card"><div class="weeknav"><a class="btn sm" href="#/financeiro?m=${prev}">${icon('chevl')}</a><b>${from.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><a class="btn sm" href="#/financeiro?m=${next}">${icon('chev')}</a></div>
+      <div class="grid g4"><div class="kpi"><div class="l">Recebido (confirmado)</div><div class="v">${BRL(sum(monthRec, r => r.amount))}</div></div><div class="kpi"><div class="l">Consultas finalizadas</div><div class="v">${monthAp.filter(a => a.status === 'finalizada').length}</div></div><div class="kpi"><div class="l">Canceladas</div><div class="v">${monthAp.filter(a => a.status === 'cancelado').length}</div></div><div class="kpi"><div class="l">Faltas</div><div class="v">${monthAp.filter(a => a.status === 'faltou').length}</div></div></div></div>`;
+}, { need: 'staff' });
+
+/* ---------- avaliações ---------- */
+route('/avaliacoes', async () => {
+  const fb = await db.list('feedback', { eq: { clinic_id: S.clinic.id }, order: 'created_at.desc', limit: 200 });
+  const avg = fb.length ? (sum(fb, f => f.rating) / fb.length).toFixed(1).replace('.', ',') : '—';
+  return html`<div class="pagehead"><h1>Pesquisa de atendimento</h1></div>
+    <div class="grid g2" style="margin-bottom:14px"><div class="card kpi"><div class="l">Nota média</div><div class="v">${avg}</div></div><div class="card kpi"><div class="l">Respostas</div><div class="v">${fb.length}</div></div></div>
+    <div class="card">${fb.length ? html`<div class="list">${fb.map(f => html`<a class="li" href="#/consulta/${f.appointment_id}"><span class="grow"><span class="t stars-t">${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</span><span class="small">${f.suggestion || ''}</span><span class="tiny muted">${fDT(f.created_at)}${f.ease ? ' · facilidade ' + f.ease + '/5' : ''}</span></span></a>`)}</div>` : html`<div class="empty">${icon('star')}<div>As avaliações aparecem aqui depois das consultas finalizadas.</div></div>`}</div>`;
+}, { need: 'staff' });
+
+/* ===== MedConecta · configurações do consultório e painel master ===== */
+async function refreshClinic() { S.clinic = await db.one('clinics', { eq: { id: S.clinic.id } }); applyBrand(S.clinic); Object.keys(PUB).forEach(k => delete PUB[k]); }
+const PRESETS = [['#6A1B55', '#C2457A', 'MedConecta'], ['#0B57B3', '#14A3C7', 'Azul'], ['#0F766E', '#22C55E', 'Verde'], ['#1F2937', '#D4A017', 'Grafite e dourado'], ['#7C3AED', '#EC4899', 'Violeta'], ['#B45309', '#F59E0B', 'Terracota'], ['#9D174D', '#F472B6', 'Rosa']];
+
+/* ---------- marca e página ---------- */
+route('/meu-consultorio', async () => {
+  const c = S.clinic;
+  return html`<div class="pagehead"><h1>Marca e página</h1><a class="btn" href="#/m/${c.slug}" target="_blank">${icon('ext')} Ver minha página</a></div>
+    <div class="grid g2 collapse">
+      <div class="card"><h2>Logomarca</h2><div class="brandprev">${c.logo_path ? html`<img src="${db.publicUrl(c.logo_path)}" alt="Logomarca">` : html`<span class="cmark big">${initials(c.doctor_name)}</span>`}</div>
+        <div class="row"><button class="btn sm primary" data-act="upBrand" data-k="logo_path">${icon('up')} Enviar logomarca</button>${c.logo_path ? html`<button class="btn sm ghost2" data-act="rmBrand" data-k="logo_path">Remover</button>` : ''}</div><p class="tiny muted">PNG ou SVG com fundo transparente fica melhor. Aparece no topo do painel, da página e da área do paciente.</p></div>
+      <div class="card"><h2>Foto do(a) médico(a)</h2><div class="brandprev">${c.photo_path ? html`<img class="round" src="${db.publicUrl(c.photo_path)}" alt="Foto">` : html`<span class="docphoto ph">${initials(c.doctor_name)}</span>`}</div>
+        <div class="row"><button class="btn sm primary" data-act="upBrand" data-k="photo_path">${icon('up')} Enviar foto</button>${c.photo_path ? html`<button class="btn sm ghost2" data-act="rmBrand" data-k="photo_path">Remover</button>` : ''}</div></div>
+    </div>
+    <div class="card"><h2>Cores</h2><div class="presets">${PRESETS.map(p => html`<button class="preset" data-act="preset" data-p="${p[0]}" data-a="${p[1]}" title="${p[2]}"><span style="background:${p[0]}"></span><span style="background:${p[1]}"></span></button>`)}</div>
+      <form data-form="saveColors" class="row"><label class="fl">Cor principal<input type="color" name="color_primary" value="${c.color_primary}"></label><label class="fl">Cor de destaque<input type="color" name="color_accent" value="${c.color_accent}"></label><button class="btn primary">Salvar cores</button></form></div>
+    <div class="card"><h2>Dados da página</h2><form data-form="saveClinic" class="grid g2 collapse">
+      <label class="fl">Nome do consultório (aparece no topo)<input class="in" name="name" required value="${c.name}"></label>
+      <label class="fl">Nome do(a) médico(a)<input class="in" name="doctor_name" required value="${c.doctor_name}"></label>
+      <label class="fl">Registro profissional<input class="in" name="council" value="${c.council || ''}"></label>
+      <label class="fl">Especialidade<input class="in" name="specialty" value="${c.specialty || ''}"></label>
+      <label class="fl span2">Apresentação<textarea class="in" name="bio" rows="4" placeholder="Conte ao paciente como é o seu atendimento, sua formação e o que ele pode esperar.">${c.bio || ''}</textarea></label>
+      <label class="fl">WhatsApp do consultório<input class="in" name="whatsapp" value="${fPhone(c.whatsapp)}"></label>
+      <label class="fl">Instagram<input class="in" name="instagram" value="${c.instagram || ''}" placeholder="@seuperfil"></label>
+      <label class="fl">E-mail de contato<input class="in" name="email" type="email" value="${c.email || ''}"></label>
+      <label class="fl">Endereço do link<div class="slugin"><span class="tiny">${location.host}/#/m/</span><input class="in" name="slug" required pattern="[a-z0-9][a-z0-9\\-]{2,40}" value="${c.slug}"></div></label>
+      <div class="formerr hidden span2"></div><button class="btn primary span2">Salvar</button></form></div>`;
+}, { need: 'staff' });
+act('upBrand', async el => {
+  const f = await pickFile('image/png,image/jpeg,image/svg+xml,image/webp'); if (!checkFile(f, 5)) return;
+  const path = `${S.clinic.id}/${el.dataset.k === 'logo_path' ? 'logo' : 'foto'}-${Date.now()}.${fileExt(f)}`;
+  await db.upload('marcas', path, f);
+  const old = S.clinic[el.dataset.k];
+  await db.update('clinics', { id: S.clinic.id }, { [el.dataset.k]: path }); if (old) db.delFile('marcas', old);
+  await refreshClinic(); toast('Imagem atualizada.', 'ok'); router();
+});
+act('rmBrand', async el => { const old = S.clinic[el.dataset.k]; await db.update('clinics', { id: S.clinic.id }, { [el.dataset.k]: null }); if (old) db.delFile('marcas', old); await refreshClinic(); router(); });
+act('preset', el => { const f = document.querySelector('[data-form=saveColors]'); f.color_primary.value = el.dataset.p; f.color_accent.value = el.dataset.a; applyBrand({ color_primary: el.dataset.p, color_accent: el.dataset.a }); });
+document.addEventListener('input', e => { const f = e.target.closest('[data-form=saveColors]'); if (f) applyBrand({ color_primary: f.color_primary.value, color_accent: f.color_accent.value }); });
+onForm('saveColors', async d => { await db.update('clinics', { id: S.clinic.id }, { color_primary: d.color_primary, color_accent: d.color_accent }); await refreshClinic(); toast('Cores salvas.', 'ok'); router(); });
+onForm('saveClinic', async d => {
+  const slug = d.slug.trim().toLowerCase();
+  if (slug !== S.clinic.slug) { const ex = await db.rpc('public_clinic', { p_slug: slug }); if (ex) throw new Error('Esse endereço já está em uso. Escolha outro.'); if (!await confirmBox('Mudar o endereço do link? O link antigo deixa de funcionar.', 'Mudar')) return; }
+  await db.update('clinics', { id: S.clinic.id }, { name: d.name.trim(), doctor_name: d.doctor_name.trim(), council: d.council || null, specialty: d.specialty || null, bio: d.bio || null, whatsapp: onlyDigits(d.whatsapp) || null, instagram: d.instagram || null, email: d.email || null, slug });
+  await refreshClinic(); toast('Página atualizada.', 'ok'); router();
+});
+
+/* ---------- consultas e valores ---------- */
+route('/servicos', async () => {
+  const list = await db.list('consult_types', { eq: { clinic_id: S.clinic.id }, order: 'sort,name' });
+  return html`<div class="pagehead"><h1>Consultas e valores</h1><button class="btn primary" data-act="typeEdit">${icon('plus')} Novo tipo</button></div>
+    <div class="card">${list.length ? html`<div class="list">${list.map(t => html`<div class="li"><span class="grow"><span class="t">${t.name}${t.active ? '' : ' (oculta)'}</span><span class="tiny muted">${t.duration_min} min · ${BRL(t.price)}${t.description ? ' · ' + t.description : ''}</span></span><button class="btn sm" data-act="typeEdit" data-id="${t.id}">${icon('edit')} Editar</button></div>`)}</div>` : html`<p class="muted">Cadastre ao menos um tipo de consulta para abrir a agenda.</p>`}</div>
+    <p class="tiny muted">A duração define o intervalo entre os horários oferecidos. Valor zero = consulta sem pagamento antecipado.</p>`;
+}, { need: 'staff' });
+act('typeEdit', async el => {
+  const t = el.dataset.id ? await db.one('consult_types', { eq: { id: el.dataset.id } }) : { name: '', duration_min: 30, price: 0, active: true, sort: 9 };
+  modal(t.id ? 'Editar consulta' : 'Novo tipo de consulta', String(html`<form data-form="typeSave" class="stack"><input type="hidden" name="id" value="${t.id || ''}">
+    <label class="fl">Nome<input class="in" name="name" required value="${t.name}" placeholder="Ex.: Primeira consulta online"></label>
+    <label class="fl">Descrição curta<input class="in" name="description" value="${t.description || ''}"></label>
+    <div class="grid g3"><label class="fl">Duração (min)<input class="in" type="number" name="duration_min" min="10" max="240" step="5" required value="${t.duration_min}"></label><label class="fl">Valor (R$)<input class="in" name="price" required value="${Number(t.price).toFixed(2).replace('.', ',')}"></label><label class="fl">Ordem<input class="in" type="number" name="sort" value="${t.sort}"></label></div>
+    <label class="chk"><input type="checkbox" name="active" ${t.active ? 'checked' : ''}> Disponível para agendamento</label>
+    <div class="formerr hidden"></div><div class="row end">${t.id ? html`<button type="button" class="btn danger" data-act="typeDel" data-id="${t.id}">Excluir</button>` : ''}<button class="btn primary">Salvar</button></div></form>`));
+});
+onForm('typeSave', async d => {
+  const row = { clinic_id: S.clinic.id, name: d.name.trim(), description: d.description || null, duration_min: +d.duration_min, price: Number(String(d.price).replace(/\./g, '').replace(',', '.')) || 0, sort: +d.sort || 0, active: !!d.active };
+  if (d.id) await db.update('consult_types', { id: d.id }, row); else await db.insert('consult_types', row);
+  closeModal(); toast('Salvo.', 'ok'); router();
+});
+act('typeDel', async el => { if (!await confirmBox('Excluir este tipo de consulta? As consultas já marcadas continuam.', 'Excluir', true)) return; await db.remove('consult_types', { id: el.dataset.id }); closeModal(); router(); });
+
+/* ---------- horários ---------- */
+route('/horarios', async () => {
+  const [av, c] = [await db.list('availability', { eq: { clinic_id: S.clinic.id }, order: 'weekday,start_time' }), S.clinic];
+  return html`<div class="pagehead"><h1>Horários de atendimento online</h1></div>
+    <div class="card"><p class="small muted">Defina as faixas em que você atende. Os horários são oferecidos de acordo com a duração de cada consulta. Para férias ou um dia específico, use “Bloquear horário” na agenda.</p>
+      ${[1, 2, 3, 4, 5, 6, 0].map(w => { const l = av.filter(a => a.weekday === w); return html`<div class="wrow"><b>${WD[w]}</b><div class="grow row">${l.map(a => html`<span class="chip">${a.start_time.slice(0, 5)}–${a.end_time.slice(0, 5)}<button class="x" data-act="avDel" data-id="${a.id}" aria-label="Remover">×</button></span>`)}${!l.length ? html`<span class="tiny muted">fechado</span>` : ''}</div><button class="btn sm" data-act="avAdd" data-w="${w}">${icon('plus')}</button></div>`; })}</div>
+    <div class="card"><h2>Regras da agenda</h2><form data-form="saveAgendaRules" class="grid g2 collapse">
+      <label class="fl">Antecedência mínima para agendar (horas)<input class="in" type="number" name="min_notice_hours" min="0" max="168" value="${c.min_notice_hours}"></label>
+      <label class="fl">Agenda aberta até (dias à frente)<input class="in" type="number" name="max_days_ahead" min="1" max="180" value="${c.max_days_ahead}"></label>
+      <button class="btn primary span2">Salvar</button></form></div>`;
+}, { need: 'staff' });
+act('avAdd', el => modal('Nova faixa · ' + WD[el.dataset.w], String(html`<form data-form="avSave" class="stack"><input type="hidden" name="w" value="${el.dataset.w}"><div class="grid g2"><label class="fl">Início<input class="in" type="time" name="s" required value="08:00"></label><label class="fl">Fim<input class="in" type="time" name="e" required value="12:00"></label></div><label class="chk"><input type="checkbox" name="all"> Aplicar de segunda a sexta</label><div class="formerr hidden"></div><button class="btn primary block">Adicionar</button></form>`)));
+onForm('avSave', async d => { if (d.e <= d.s) throw new Error('O fim precisa ser depois do início.'); const ws = d.all ? [1, 2, 3, 4, 5] : [+d.w]; await db.insert('availability', ws.map(w => ({ clinic_id: S.clinic.id, weekday: w, start_time: d.s, end_time: d.e }))); closeModal(); router(); });
+act('avDel', async el => { await db.remove('availability', { id: el.dataset.id }); router(); });
+onForm('saveAgendaRules', async d => { await db.update('clinics', { id: S.clinic.id }, { min_notice_hours: +d.min_notice_hours, max_days_ahead: +d.max_days_ahead }); await refreshClinic(); toast('Salvo.', 'ok'); });
+
+/* ---------- regras de pagamento ---------- */
+route('/pagamentos', async () => {
+  const c = S.clinic;
+  return html`<div class="pagehead"><h1>Regras de pagamento</h1></div>
+    <div class="card"><form data-form="savePay" class="stack">
+      <label class="fl">Forma de cobrança antecipada<select class="in" name="pay_mode">${Object.entries(PAYMODE).map(([k, v]) => html`<option value="${k}" ${c.pay_mode === k ? 'selected' : ''}>${v}</option>`)}</select></label>
+      <div class="grid g2 collapse"><label class="fl">Chave PIX<input class="in" name="pix_key" value="${c.pix_key || ''}" placeholder="CPF, CNPJ, e-mail, telefone ou aleatória"></label><label class="fl">Nome do favorecido<input class="in" name="pix_holder" value="${c.pix_holder || ''}"></label></div>
+      <label class="fl">Instruções extras (opcional)<textarea class="in" name="pay_instructions" rows="2" placeholder="Ex.: aceitamos também cartão pelo link…">${c.pay_instructions || ''}</textarea></label>
+      <div class="grid g3 collapse"><label class="fl">1ª parte (ou integral) até quantas horas antes<input class="in" type="number" name="first_due_hours" min="0" max="240" value="${c.first_due_hours}"></label><label class="fl">2ª parte até quantos minutos antes<input class="in" type="number" name="second_due_min" min="0" max="1440" value="${c.second_due_min}"></label><label class="fl">Cancelar sozinho quantos minutos antes<input class="in" type="number" name="auto_cancel_min" min="5" max="1440" value="${c.auto_cancel_min}"></label></div>
+      <label class="chk"><input type="checkbox" name="auto_cancel" ${c.auto_cancel ? 'checked' : ''}> Cancelar automaticamente quando o paciente não anexar os comprovantes até o prazo</label>
+      <div class="termo"><b>Como o paciente vê:</b><ul>${payRules(c, 300).map(r => html`<li>${r.replace(/R\$\s?300,00/g, 'valor da consulta')}</li>`)}</ul>${c.pay_mode === 'nenhum' ? html`<p>Sem cobrança antecipada: a consulta já nasce confirmada.</p>` : ''}</div>
+      <div class="formerr hidden"></div><button class="btn primary">Salvar regras</button></form></div>
+    <div class="card"><h2>Sala de vídeo reserva (opcional)</h2><p class="small muted">A consulta acontece na sala de vídeo do MedConecta. Se quiser, cadastre um link fixo seu (Google Meet, Zoom) como plano B: ele aparece na sala para você e o paciente.</p>
+      <form data-form="saveExt" class="row"><input class="in grow" name="external_room_url" type="url" value="${c.external_room_url || ''}" placeholder="https://meet.google.com/abc-defg-hij"><button class="btn">Salvar</button></form></div>`;
+}, { need: 'staff' });
+onForm('savePay', async d => {
+  if (d.pay_mode !== 'nenhum' && !d.pix_key.trim() && !d.pay_instructions.trim()) throw new Error('Informe a chave PIX ou as instruções de pagamento.');
+  await db.update('clinics', { id: S.clinic.id }, { pay_mode: d.pay_mode, pix_key: d.pix_key.trim() || null, pix_holder: d.pix_holder.trim() || null, pay_instructions: d.pay_instructions.trim() || null, first_due_hours: +d.first_due_hours, second_due_min: +d.second_due_min, auto_cancel_min: +d.auto_cancel_min, auto_cancel: !!d.auto_cancel });
+  await refreshClinic(); toast('Regras salvas. Valem para os próximos agendamentos.', 'ok'); router();
+});
+onForm('saveExt', async d => { const u = d.external_room_url.trim(); if (u && !/^https:\/\//.test(u)) throw new Error('O link precisa começar com https://'); await db.update('clinics', { id: S.clinic.id }, { external_room_url: u || null }); await refreshClinic(); toast('Salvo.', 'ok'); });
+
+/* ---------- meu plano ---------- */
+route('/plano', async () => {
+  const c = S.clinic, open = clinicOpen(c);
+  const days = c.trial_until ? Math.ceil((new Date(c.trial_until) - Date.now()) / 86400000) : 0;
+  return html`<div class="pagehead"><h1>Meu plano</h1></div>
+    <div class="card"><div class="row between"><h2>${c.plan_status === 'ativo' ? 'Plano ativo' : c.plan_status === 'teste' ? 'Período de teste' : 'Plano suspenso'}</h2><span class="pill ${open ? 'ok' : 'bad'}">${open ? 'página no ar' : 'página fora do ar'}</span></div>
+      ${c.plan_status === 'teste' ? html`<p>${days > 0 ? html`Faltam <b>${days} dia(s)</b> do seu teste grátis (até ${fDate(c.trial_until)}).` : 'Seu período de teste terminou.'}</p>` : ''}
+      ${c.plan_status === 'ativo' && c.paid_until ? html`<p>Pago até <b>${fDate(c.paid_until)}</b>.</p>` : ''}
+      <p class="small muted">Para contratar, renovar ou tirar dúvidas, fale com a equipe MedConecta.</p>
+      <a class="btn primary" target="_blank" rel="noopener" href="mailto:mh.cuidarsaude@gmail.com?subject=${encodeURIComponent('MedConecta - plano do consultório ' + c.name)}">${icon('send')} Falar com o MedConecta</a></div>`;
+}, { need: 'staff' });
+
+/* ---------- painel master ---------- */
+route('/master', async (_, q) => {
+  const [clinics, counts] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.list('appointments', { select: 'clinic_id,status' })]);
+  const n = id => counts.filter(a => a.clinic_id === id).length, done = id => counts.filter(a => a.clinic_id === id && a.status === 'finalizada').length;
+  const f = q.get('f') || 'todos', shown = clinics.filter(c => f === 'todos' || (f === 'fora' ? !clinicOpen(c) : c.plan_status === f));
+  return html`<div class="pagehead"><h1>Painel master · MedConecta</h1></div>
+    <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="l">Consultórios</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Ativos (pagantes)</div><div class="v">${clinics.filter(c => c.plan_status === 'ativo').length}</div></div><div class="card kpi"><div class="l">Em teste</div><div class="v">${clinics.filter(c => c.plan_status === 'teste' && clinicOpen(c)).length}</div></div><div class="card kpi"><div class="l">Fora do ar</div><div class="v">${clinics.filter(c => !clinicOpen(c)).length}</div></div></div>
+    <div class="card"><div class="seg">${[['todos', 'Todos'], ['ativo', 'Ativos'], ['teste', 'Em teste'], ['suspenso', 'Suspensos'], ['fora', 'Fora do ar']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
+      ${shown.length ? html`<div class="list">${shown.map(c => html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
+        <span class="pill ${c.plan_status === 'ativo' ? 'ok' : c.plan_status === 'teste' ? 'warn' : 'bad'}">${c.plan_status}</span><a class="btn sm" href="#/m/${c.slug}" target="_blank">Página</a><button class="btn sm primary" data-act="mEdit" data-id="${c.id}">Gerenciar</button></div>`)}</div>` : html`<p class="muted">Nenhum consultório neste filtro.</p>`}</div>
+    <p class="tiny muted">Cada médico cria a conta em ${location.host}/#/criar-conta e ganha 14 dias de teste. Aqui você ativa, suspende, prorroga e redefine a senha do médico.</p>`;
+}, { need: 'master' });
+act('mEdit', async el => {
+  const c = await db.one('clinics', { eq: { id: el.dataset.id } });
+  modal('Gerenciar · ' + c.name, String(html`<form data-form="mSave" class="stack"><input type="hidden" name="id" value="${c.id}">
+    <label class="fl">Situação<select class="in" name="plan_status">${['teste', 'ativo', 'suspenso'].map(s => html`<option ${c.plan_status === s ? 'selected' : ''}>${s}</option>`)}</select></label>
+    <div class="grid g2"><label class="fl">Teste até<input class="in" type="date" name="trial_until" value="${c.trial_until ? ymd(c.trial_until) : ''}"></label><label class="fl">Pago até<input class="in" type="date" name="paid_until" value="${c.paid_until || ''}"></label></div>
+    <label class="fl">Anotações internas<textarea class="in" name="master_notes" rows="2">${c.master_notes || ''}</textarea></label>
+    <div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>
+    <hr><button class="btn block" data-act="mPw" data-id="${c.id}">${icon('lock')} Redefinir senha do médico</button>`));
+});
+onForm('mSave', async d => { await db.update('clinics', { id: d.id }, { plan_status: d.plan_status, trial_until: d.trial_until ? new Date(d.trial_until + 'T23:59:00').toISOString() : null, paid_until: d.paid_until || null, master_notes: d.master_notes || null }); closeModal(); toast('Consultório atualizado.', 'ok'); router(); });
+act('mPw', async el => { const pw = await askText('Nova senha do médico', 'Nova senha (mín. 8)', { value: 'Mc' + Math.random().toString(36).slice(2, 8) + '!', ok: 'Definir' }); if (!pw) return; await db.fn('conta', { action: 'definir_senha', clinic_id: el.dataset.id, password: pw }); modal('Senha definida', `<p>Nova senha: <code>${esc(pw)}</code></p><p class="small muted">Envie ao médico por um canal seguro.</p>`); });
+
+/* ===== MedConecta · sala de vídeo (WebRTC ponto a ponto, sinalização pelo próprio servidor) ===== */
+let ROOM = null;
+window.__leave = () => { if (!ROOM) return; try { ROOM.stop(); } catch { } ROOM = null; };
+
+route('/sala/:id', async ({ id }) => {
+  const a = await db.one('appointments', { eq: { id } });
+  if (!a) return html`<div class="room-msg"><h2>Consulta não encontrada</h2><a class="btn" href="#/">Voltar</a></div>`;
+  const staff = isStaff();
+  const c = staff ? S.clinic : await db.one('clinics', { eq: { id: a.clinic_id } });
+  applyBrand(c);
+  const p = staff ? await db.one('patients', { eq: { id: a.patient_id } }) : null;
+  const note = staff ? await db.one('consult_notes', { eq: { appointment_id: id } }) : null;
+  const backTo = staff ? '#/consulta/' + id : '#/minha-area';
+  if (['cancelado', 'faltou'].includes(a.status)) return html`<div class="room-msg"><h2>Esta consulta foi ${a.status === 'faltou' ? 'encerrada por falta' : 'cancelada'}.</h2><a class="btn" href="${backTo}">Voltar</a></div>`;
+  if (a.status === 'finalizada') return html`<div class="room-msg"><h2>Consulta finalizada</h2><p class="muted">Obrigado!</p>${staff ? '' : html`<button class="btn primary" data-act="pFeedback" data-id="${a.id}">${icon('star')} Avaliar atendimento</button>`}<a class="btn" href="${backTo}">Voltar</a></div>`;
+  if (!staff && a.status === 'aguardando_pagamento') return html`<div class="room-msg"><h2>Pagamento ainda não confirmado</h2><p class="muted">Anexe o comprovante na sua área. Assim que o consultório confirmar, a sala libera.</p><a class="btn primary" href="#/minha-area">Ir para minha área</a></div>`;
+  after(() => roomLobby(a, staff, c));
+  return html`<div class="room" id="room" data-id="${a.id}">
+    <header class="room-top">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark sm">${initials(c.doctor_name)}</span>`}<div class="grow"><b>${staff ? p?.name : c.doctor_name}</b><div class="tiny" id="rState">Preparando câmera e microfone…</div></div><span class="tiny" id="rTimer"></span>
+      ${staff ? html`<button class="iconbtn" data-act="rPanel" aria-label="Painel">${icon('note')}</button>` : ''}<button class="iconbtn" data-act="rChat" aria-label="Chat">${icon('chat')}<span class="dot hidden" id="chatDot">•</span></button></header>
+    <div class="room-body">
+      <div class="stage">
+        <video id="vRemote" autoplay playsinline></video>
+        <div class="waiting" id="rWait"><div class="pulse">${icon('video')}</div><p id="rWaitTxt">${staff ? 'Aguardando o paciente entrar na sala…' : `Você está na sala de espera. ${c.doctor_name} vai entrar em instantes.`}</p>
+          ${c.external_room_url ? html`<p class="tiny">Problema com a conexão? Use a sala reserva: <a href="${c.external_room_url}" target="_blank" rel="noopener">${c.external_room_url}</a></p>` : ''}</div>
+        <video id="vLocal" autoplay playsinline muted></video>
+        <div class="lobby" id="rLobby"><div class="card"><h2>${staff ? 'Pronto para atender?' : 'Pronto para entrar?'}</h2><p class="small muted">Confira se a câmera e o microfone estão funcionando. Use fone de ouvido se puder.</p><button class="btn primary lg block" data-act="rJoin">${icon('video')} Entrar na sala agora</button><p class="tiny muted" id="rLobbyErr"></p></div></div>
+      </div>
+      ${staff ? html`<aside class="rpanel" id="rPanel"><h3>${p?.name}</h3><div class="tiny muted">${a.type_name || ''} · ${fTime(a.starts_at)}${p?.birth_date ? ' · ' + Math.floor((Date.now() - parseYmd(p.birth_date)) / 31557600000) + ' anos' : ''}</div>${a.reason ? html`<p class="small"><b>Motivo:</b> ${a.reason}</p>` : ''}
+        <label class="fl">Anotações (salva sozinho)<textarea class="in notes" id="apNote" data-id="${a.id}" rows="12">${note?.text || ''}</textarea></label><div class="tiny muted" id="noteSt"></div>
+        <button class="btn sm block" data-act="docSend" data-pid="${a.patient_id}" data-aid="${a.id}">${icon('up')} Enviar documento ao paciente</button>
+        <button class="btn danger block" data-act="rFinish">${icon('check')} Finalizar consulta</button></aside>` : ''}
+      <aside class="rchat hidden" id="rChatBox"><div class="msgs" id="rMsgs"></div><form class="row" id="rChatForm"><input class="in grow" id="rChatIn" placeholder="Mensagem" autocomplete="off"><button class="btn sm primary">${icon('send')}</button></form></aside>
+    </div>
+    <div class="controls">
+      <button class="cbtn" data-act="rMic" id="bMic" aria-label="Microfone">${icon('mic')}</button>
+      <button class="cbtn" data-act="rCam" id="bCam" aria-label="Câmera">${icon('cam')}</button>
+      <button class="cbtn only-m" data-act="rFlip" aria-label="Trocar câmera">${icon('flip')}</button>
+      ${staff ? html`<button class="cbtn hide-m" data-act="rScreen" aria-label="Compartilhar tela">${icon('screen')}</button>` : ''}
+      <button class="cbtn end" data-act="rLeave" aria-label="Sair">${icon('phone')}</button>
+    </div>
+  </div>`;
+}, { shell: false, need: 'user' });
+
+async function roomLobby(a, staff, c) {
+  if (window.innerWidth < 900) document.getElementById('rPanel')?.classList.add('closed');
+  ROOM = new Room(a, staff, c);
+  try { await ROOM.media(); }
+  catch (e) { document.getElementById('rLobbyErr').textContent = 'Não conseguimos acessar câmera/microfone: ' + (e.name === 'NotAllowedError' ? 'permita o acesso no navegador (ícone de cadeado ao lado do endereço) e recarregue a página.' : e.message); }
+}
+act('rJoin', async () => { if (!ROOM) return; if (!ROOM.local) { try { await ROOM.media(); } catch (e) { toast('Permita o acesso à câmera e ao microfone.', 'bad'); return; } } document.getElementById('rLobby').remove(); ROOM.join(); });
+act('rMic', () => ROOM?.toggle('audio'));
+act('rCam', () => ROOM?.toggle('video'));
+act('rFlip', () => ROOM?.flip());
+act('rScreen', () => ROOM?.screen());
+act('rPanel', () => document.getElementById('rPanel')?.classList.toggle('closed'));
+act('rChat', () => { document.getElementById('rChatBox').classList.toggle('hidden'); document.getElementById('chatDot').classList.add('hidden'); });
+act('rLeave', async () => { if (ROOM?.staff) { if (await confirmBox('Sair da sala? A consulta continua “em andamento” até você finalizar.', 'Sair')) go('#/consulta/' + ROOM.a.id); } else if (await confirmBox('Sair da consulta?', 'Sair')) go('#/minha-area'); });
+act('rFinish', async () => {
+  if (!await confirmBox('Finalizar a consulta? O paciente recebe a pesquisa de atendimento.', 'Finalizar')) return;
+  await db.update('appointments', { id: ROOM.a.id }, { status: 'finalizada', finished_at: new Date().toISOString() });
+  ROOM.send({ t: 'end' }); const id = ROOM.a.id; setTimeout(() => go('#/consulta/' + id), 300); toast('Consulta finalizada.', 'ok');
+});
+
+class Room {
+  constructor(a, staff, c) { Object.assign(this, { a, staff, c, local: null, pc: null, ws: null, pend: [], facing: 'user', alive: true, t0: null, retry: 0, remoteOn: false }); }
+  $(id) { return document.getElementById(id); }
+  state(t) { const e = this.$('rState'); if (e) e.textContent = t; }
+  async media() {
+    this.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { facingMode: this.facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    this.$('vLocal').srcObject = this.local; this.state('Câmera pronta');
+  }
+  join() {
+    this.state('Conectando…');
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = this.ws = new WebSocket(`${proto}://${location.host}/ws?room=${this.a.room_token}&role=${this.staff ? 'medico' : 'paciente'}`);
+    ws.onopen = () => { this.retry = 0; this.state(this.staff ? 'Na sala · aguardando o paciente' : 'Na sala de espera'); };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } this.onMsg(m); };
+    ws.onclose = () => { if (!this.alive) return; this.state('Reconectando…'); setTimeout(() => this.alive && this.join(), Math.min(8000, 800 * (++this.retry))); };
+    clearInterval(this.ping); this.ping = setInterval(() => this.send({ t: 'ping' }), 25000);
+    const form = this.$('rChatForm'); if (form) form.onsubmit = e => { e.preventDefault(); const i = this.$('rChatIn'); const v = i.value.trim(); if (!v) return; this.send({ t: 'chat', text: v }); this.addMsg(v, true); i.value = ''; };
+  }
+  send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
+  async onMsg(m) {
+    if (m.t === 'peers') { if (m.n > 0 && this.staff) this.offer(); if (m.n > 0 && !this.staff) this.state('Conectando com o médico…'); }
+    else if (m.t === 'joined') { if (this.staff) this.offer(); else this.state('O médico entrou. Conectando…'); }
+    else if (m.t === 'left') { this.showWait(true); this.state(this.staff ? 'O paciente saiu da sala' : 'O médico saiu da sala por um momento'); }
+    else if (m.t === 'offer' && !this.staff) { this.newPc(); await this.pc.setRemoteDescription(m.sdp); await this.flush(); const ans = await this.pc.createAnswer(); await this.pc.setLocalDescription(ans); this.send({ t: 'answer', sdp: this.pc.localDescription }); }
+    else if (m.t === 'answer' && this.staff && this.pc) { await this.pc.setRemoteDescription(m.sdp); await this.flush(); }
+    else if (m.t === 'ice') { if (this.pc?.remoteDescription) { try { await this.pc.addIceCandidate(m.c); } catch { } } else this.pend.push(m.c); }
+    else if (m.t === 'chat') { this.addMsg(m.text, false); if (this.$('rChatBox').classList.contains('hidden')) this.$('chatDot').classList.remove('hidden'); }
+    else if (m.t === 'end' && !this.staff) { this.stop(); document.getElementById('room').innerHTML = `<div class="room-msg"><h2>Consulta finalizada</h2><p class="muted">Obrigado por se consultar com ${esc(this.c.doctor_name)}. Os documentos enviados ficam na sua área.</p><button class="btn primary" data-act="pFeedback" data-id="${this.a.id}">${String(icon('star'))} Avaliar atendimento</button><a class="btn" href="#/minha-area">Ir para minha área</a></div>`; feedbackModal(this.a.id); }
+    else if (m.t === 'full') { this.state('Sala cheia: já há outra pessoa conectada nesta consulta.'); }
+  }
+  async flush() { for (const c of this.pend.splice(0)) { try { await this.pc.addIceCandidate(c); } catch { } } }
+  newPc() {
+    try { this.pc?.close(); } catch { }
+    const pc = this.pc = new RTCPeerConnection({ iceServers: CFG.ice && CFG.ice.length ? CFG.ice : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] });
+    this.local.getTracks().forEach(t => pc.addTrack(t, this.local));
+    pc.onicecandidate = e => { if (e.candidate) this.send({ t: 'ice', c: e.candidate }); };
+    pc.ontrack = e => { const v = this.$('vRemote'); if (v.srcObject !== e.streams[0]) { v.srcObject = e.streams[0]; v.play().catch(() => { }); } };
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      if (s === 'connected') { this.showWait(false); this.state('Conectado'); if (!this.t0) { this.t0 = Date.now(); this.timer = setInterval(() => { const e = this.$('rTimer'); if (!e) return; const s = Math.floor((Date.now() - this.t0) / 1000); e.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; }, 1000); } }
+      else if (s === 'disconnected') this.state('Conexão instável…');
+      else if (s === 'failed') { this.state('A conexão caiu. Tentando de novo…'); if (this.staff) setTimeout(() => this.alive && this.offer(), 1500); }
+    };
+    return pc;
+  }
+  async offer() { const pc = this.newPc(); const o = await pc.createOffer(); await pc.setLocalDescription(o); this.send({ t: 'offer', sdp: pc.localDescription }); }
+  showWait(on) { this.$('rWait')?.classList.toggle('hidden', !on); }
+  toggle(kind) { const t = this.local?.getTracks().find(x => x.kind === kind); if (!t) return; t.enabled = !t.enabled; const b = this.$(kind === 'audio' ? 'bMic' : 'bCam'); b.classList.toggle('off', !t.enabled); b.innerHTML = String(icon(kind === 'audio' ? (t.enabled ? 'mic' : 'micoff') : (t.enabled ? 'cam' : 'camoff'))); }
+  async replaceVideo(track) { const s = this.pc?.getSenders().find(x => x.track?.kind === 'video'); if (s) await s.replaceTrack(track); }
+  async flip() {
+    this.facing = this.facing === 'user' ? 'environment' : 'user';
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: this.facing } }); const nt = st.getVideoTracks()[0];
+    const old = this.local.getVideoTracks()[0]; this.local.removeTrack(old); old.stop(); this.local.addTrack(nt); this.$('vLocal').srcObject = this.local; await this.replaceVideo(nt);
+  }
+  async screen() {
+    if (!navigator.mediaDevices.getDisplayMedia) { toast('Este navegador não compartilha tela.', 'bad'); return; }
+    const st = await navigator.mediaDevices.getDisplayMedia({ video: true }); const t = st.getVideoTracks()[0];
+    await this.replaceVideo(t); toast('Compartilhando a tela. Para parar, use o botão do navegador.', 'ok');
+    t.onended = () => this.replaceVideo(this.local.getVideoTracks()[0]);
+  }
+  addMsg(text, me) { const b = this.$('rMsgs'); if (!b) return; const d = document.createElement('div'); d.className = 'msg ' + (me ? 'me' : ''); d.textContent = text; b.appendChild(d); b.scrollTop = b.scrollHeight; }
+  stop() { this.alive = false; clearInterval(this.ping); clearInterval(this.timer); try { this.ws?.close(); } catch { } try { this.pc?.close(); } catch { } this.local?.getTracks().forEach(t => t.stop()); }
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});router();</script>
+</body>
+</html>
