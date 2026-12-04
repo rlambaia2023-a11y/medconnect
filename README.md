@@ -7,7 +7,7 @@ Plataforma de atendimento online para médicos autônomos, vendida por assinatur
 - **Apresentação** (`/#/`) para médicos, com teste grátis de 14 dias (`/#/criar-conta`).
 - **Página do médico** (`/#/m/<endereco>`): foto, apresentação, tipos de consulta com valor, horários livres, cadastro obrigatório do paciente (nome, CPF, nascimento, e-mail, senha, WhatsApp), termo de teleconsulta (Res. CFM 2.314/2022) e aceite das condições de pagamento.
 - **Área do paciente** (`/#/minha-area`): consultas, PIX, envio de comprovante (1ª/2ª parte), sala de espera, entrar na consulta, cancelar até 2 h antes, documentos do médico, envio de exames, pesquisa de atendimento (3 perguntas).
-- **Painel do médico**: início com link, checklist e "Hoje no consultório virtual" (em atendimento, sala de espera, próximas), agenda semanal com bloqueios, consulta (pagamento, anotações, documentos, status), pacientes (ficha e nova senha), financeiro (conferir comprovantes), avaliações, marca e página (logo, foto, cores, textos, endereço do link), consultas e valores, horários, regras de pagamento (50%+50%, integral ou sem antecipação; prazos; cancelamento automático), sala reserva e meu plano. Sino de avisos.
+- **Painel do médico**: início com link, checklist e "Hoje no consultório virtual" (em atendimento, sala de espera, próximas), agenda semanal com bloqueios, consulta (pagamento, anotações, documentos, status), pacientes (ficha e nova senha), financeiro (conferir comprovantes), avaliações, marca e página (logo, foto, cores, textos, endereço do link), consultas e valores, horários, regras de pagamento (50%+50%, integral ou sem antecipação; prazos; cancelamento automático), sala reserva e meu plano (assinatura automática pelo Asaas). Sino de avisos.
 - **Sala de vídeo própria** (`/#/sala/<id>`): WebRTC ponto a ponto, sinalização por WebSocket no próprio servidor (`/ws`), chat, microfone/câmera, trocar câmera, compartilhar tela, painel de anotações e "Finalizar consulta".
 - **Painel master** (`/#/master`, conta `mh.cuidarsaude@gmail.com`): consultórios, teste/ativo/suspenso, prorrogar, pago até, anotações e redefinir senha do médico.
 
@@ -25,6 +25,12 @@ Aguardando confirmação de pagamento → Confirmado (quando o consultório conf
 - `SUPABASE_KEY` = chave publicável do projeto
 - `ICE_SERVERS` (opcional) = JSON com servidores TURN, ex.: `[{"urls":"stun:stun.l.google.com:19302"},{"urls":"turn:relay.exemplo.com:3478","username":"u","credential":"s"}]`. Sem TURN a chamada funciona na maioria das redes; redes muito fechadas (algumas operadoras/empresas) precisam de TURN.
 - `CANONICAL_HOST` (opcional) = domínio próprio.
+
+## Cobrança da assinatura (Asaas)
+- Planos em `billing_plans` (mensal R$ 99, anual R$ 990; editáveis no painel master). O médico assina em **Meu plano** (CPF/CNPJ, nome, e-mail) e paga por PIX, boleto ou cartão na página do Asaas.
+- Função `cobranca` (Supabase): cria cliente e assinatura, troca plano, cancela e recebe o webhook. A primeira cobrança vence no fim do teste grátis.
+- Pagamento confirmado → consultório `ativo` e "pago até" estendido. Rotina diária (`consultaon_billing_daily`): avisa no vencimento e 3 dias antes do fim do teste; suspende após 5 dias de atraso.
+- Segredos (Supabase → Edge Functions → Secrets): `ASAAS_API_KEY` e `ASAAS_ENV` (`sandbox` ou `production`). Depois, no master, clicar em **Configurar webhook no Asaas**.
 
 ## Desenvolvimento
 ```bash

@@ -1701,29 +1701,92 @@ onForm('savePay', async d => {
 onForm('saveExt', async d => { const u = d.external_room_url.trim(); if (u && !/^https:\/\//.test(u)) throw new Error('O link precisa começar com https://'); await db.update('clinics', { id: S.clinic.id }, { external_room_url: u || null }); await refreshClinic(); toast('Salvo.', 'ok'); });
 
 /* ---------- meu plano ---------- */
+// cobrança automática pelo Asaas (função "cobranca"): o médico escolhe o plano e paga por PIX, boleto ou cartão
+const PAY_ST = { PENDING: ['aguardando pagamento', 'warn'], OVERDUE: ['vencida', 'bad'], RECEIVED: ['paga', 'ok'], CONFIRMED: ['paga', 'ok'], RECEIVED_IN_CASH: ['paga', 'ok'], REFUNDED: ['estornada', ''], REFUND_REQUESTED: ['estorno pedido', ''], DELETED: ['cancelada', ''], AWAITING_RISK_ANALYSIS: ['em análise', 'warn'] };
+const PAY_TYPE = { PIX: 'PIX', BOLETO: 'boleto', CREDIT_CARD: 'cartão', UNDEFINED: 'PIX, boleto ou cartão' };
+const isPaid = s => ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(s);
+const planPrice = p => html`<b>${BRL(p.price)}</b>${p.cycle === 'YEARLY' ? ' por ano' : ' por mês'}${p.cycle === 'YEARLY' ? html` <span class="tiny muted">(${BRL(p.price / 12)}/mês)</span>` : ''}`;
 route('/plano', async () => {
-  const c = S.clinic, open = clinicOpen(c);
+  await refreshClinic();
+  const c = S.clinic, open = clinicOpen(c), owner = S.member?.role === 'medico';
   const days = c.trial_until ? Math.ceil((new Date(c.trial_until) - Date.now()) / 86400000) : 0;
+  const [plans, bill, pays] = await Promise.all([
+    db.list('billing_plans', { eq: { active: true }, order: 'sort' }).catch(() => []),
+    db.one('clinic_billing', { eq: { clinic_id: c.id } }).catch(() => null),
+    db.list('billing_payments', { eq: { clinic_id: c.id }, order: 'due_date.desc', limit: 24 }).catch(() => []),
+  ]);
+  const subOn = bill?.status === 'ativa', cur = plans.find(p => p.id === bill?.plan_id);
+  const due = pays.filter(p => ['PENDING', 'OVERDUE'].includes(p.status)).sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
   return html`<div class="pagehead"><h1>Meu plano</h1></div>
     <div class="card"><div class="row between"><h2>${c.plan_status === 'ativo' ? 'Plano ativo' : c.plan_status === 'teste' ? 'Período de teste' : 'Plano suspenso'}</h2><span class="pill ${open ? 'ok' : 'bad'}">${open ? 'página no ar' : 'página fora do ar'}</span></div>
       ${c.plan_status === 'teste' ? html`<p>${days > 0 ? html`Faltam <b>${days} dia(s)</b> do seu teste grátis (até ${fDate(c.trial_until)}).` : 'Seu período de teste terminou.'}</p>` : ''}
       ${c.plan_status === 'ativo' && c.paid_until ? html`<p>Pago até <b>${fDate(c.paid_until)}</b>.</p>` : ''}
-      <p class="small muted">Para contratar, renovar ou tirar dúvidas, fale com a equipe ConsultaOn.</p>
-      <a class="btn primary" target="_blank" rel="noopener" href="mailto:mh.cuidarsaude@gmail.com?subject=${encodeURIComponent('ConsultaOn - plano do consultório ' + c.name)}">${icon('send')} Falar com o ConsultaOn</a></div>`;
+      ${subOn && cur ? html`<p>Assinatura <b>${cur.name}</b>: ${planPrice(cur)}${bill.next_due ? html` · próxima cobrança em <b>${fDate(bill.next_due)}</b>` : ''}.</p>` : ''}
+      ${bill?.status === 'cancelada' ? html`<p class="small">Assinatura cancelada.${c.paid_until ? ` Sua página fica no ar até ${fDate(c.paid_until)}.` : ''}</p>` : ''}
+      ${due ? html`<div class="termo ${due.status === 'OVERDUE' ? 'warnbox' : ''}"><b>${due.status === 'OVERDUE' ? 'Mensalidade vencida' : 'Cobrança aberta'}:</b> ${BRL(due.value)} com vencimento em ${fDate(due.due_date)}. ${due.status === 'OVERDUE' ? 'Pague para não sair do ar (carência de 5 dias).' : ''}
+        <div class="row" style="margin-top:8px">${due.invoice_url ? html`<a class="btn primary" href="${due.invoice_url}" target="_blank" rel="noopener">${icon('send')} Pagar agora (PIX, boleto ou cartão)</a>` : ''}</div></div>` : ''}</div>
+    ${!subOn ? html`<div class="card"><h2>${c.plan_status === 'teste' && days > 0 ? 'Assine agora e continue depois do teste' : 'Escolha seu plano'}</h2>
+      ${c.plan_status === 'teste' && days > 0 ? html`<p class="small muted">A primeira cobrança só vence no fim do teste (${fDate(c.trial_until)}). Você não perde nenhum dia grátis.</p>` : ''}
+      ${!plans.length ? html`<p class="muted">Planos indisponíveis no momento. Fale com o suporte.</p>` : !owner ? html`<p class="muted">Só o médico responsável pode assinar o plano.</p>` : html`<form data-form="billSub" class="stack">
+        <div class="grid g2 collapse">${plans.map((p, i) => html`<label class="card planopt" style="cursor:pointer;margin:0"><input type="radio" name="plan_id" value="${p.id}" ${i === 0 ? 'checked' : ''}> <b>${p.name}</b>${p.note ? html` <span class="pill ok">${p.note}</span>` : ''}<div style="margin-top:6px">${planPrice(p)}</div></label>`)}</div>
+        <div class="grid g3 collapse"><label class="fl">CPF ou CNPJ de quem paga<input class="in" name="doc" inputmode="numeric" required value="${bill?.doc || ''}" placeholder="000.000.000-00"></label><label class="fl">Nome de quem paga<input class="in" name="name" required value="${bill?.payer_name || c.doctor_name || ''}"></label><label class="fl">E-mail para a cobrança<input class="in" type="email" name="email" required value="${bill?.payer_email || c.email || S.user?.email || ''}"></label></div>
+        <p class="tiny muted">Pagamento pelo Asaas, por PIX, boleto ou cartão. A renovação é automática e você recebe o link de cada mensalidade por e-mail. Cancele quando quiser.</p>
+        <div class="formerr hidden"></div><button class="btn primary">Assinar</button></form>`}</div>` : ''}
+    ${subOn && owner ? html`<div class="card"><h2>Assinatura</h2><div class="row">${plans.filter(p => p.id !== bill.plan_id).map(p => html`<button class="btn" data-act="billSwap" data-plan="${p.id}">Trocar para o plano ${p.name} (${BRL(p.price)})</button>`)}
+      <button class="btn" data-act="billSync">Atualizar pagamentos</button><button class="btn danger" data-act="billCancel">Cancelar assinatura</button></div></div>` : ''}
+    ${pays.length ? html`<div class="card"><h2>Cobranças</h2><div class="list">${pays.map(p => { const st = PAY_ST[p.status] || [p.status.toLowerCase(), '']; return html`<div class="li"><span class="grow"><span class="t">${BRL(p.value)} · vence ${fDate(p.due_date)}</span><span class="tiny muted">${p.paid_at ? 'paga em ' + fDate(p.paid_at) + ' · ' : ''}${PAY_TYPE[p.billing_type] || ''}</span></span><span class="pill ${st[1]}">${st[0]}</span>${p.invoice_url ? html`<a class="btn sm" href="${p.invoice_url}" target="_blank" rel="noopener">${isPaid(p.status) ? 'Recibo' : 'Pagar'}</a>` : ''}</div>`; })}</div></div>` : ''}
+    <p class="tiny muted">Dúvidas? <a target="_blank" rel="noopener" href="mailto:mh.cuidarsaude@gmail.com?subject=${encodeURIComponent('ConsultaOn - plano do consultório ' + c.name)}">Fale com o ConsultaOn</a>.</p>`;
 }, { need: 'staff' });
+function billDone(r, msg) {
+  if (r?.invoice_url) modal('Assinatura criada', String(html`<p>${msg}</p><p>Primeira cobrança: vencimento em <b>${fDate(r.due)}</b>. Você também recebe o link por e-mail.</p><a class="btn primary block" href="${r.invoice_url}" target="_blank" rel="noopener">${icon('send')} Abrir página de pagamento</a>`));
+  else toast(msg, 'ok');
+  router();
+}
+onForm('billSub', async d => {
+  if (!d.plan_id) throw new Error('Escolha um plano.');
+  const r = await db.fn('cobranca', { action: 'assinar', clinic_id: S.clinic.id, plan_id: d.plan_id, doc: d.doc, name: d.name, email: d.email });
+  billDone(r, 'Pronto! Sua assinatura foi criada.');
+});
+act('billSwap', async el => {
+  if (!await confirmBox('Trocar de plano? A cobrança aberta do plano atual é cancelada e uma nova é criada. O período já pago é mantido.', 'Trocar')) return;
+  const r = await db.fn('cobranca', { action: 'trocar', clinic_id: S.clinic.id, plan_id: el.dataset.plan });
+  billDone(r, 'Plano trocado.');
+});
+act('billCancel', async () => {
+  if (!await confirmBox('Cancelar a assinatura? Sua página fica no ar até o fim do período já pago e depois sai do ar.', 'Cancelar assinatura', true)) return;
+  await db.fn('cobranca', { action: 'cancelar', clinic_id: S.clinic.id }); toast('Assinatura cancelada.', 'ok'); router();
+});
+act('billSync', async () => { await db.fn('cobranca', { action: 'atualizar', clinic_id: S.clinic.id }); await refreshClinic(); toast('Pagamentos atualizados.', 'ok'); router(); });
 
 /* ---------- painel master ---------- */
 route('/master', async (_, q) => {
-  const [clinics, counts] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.list('appointments', { select: 'clinic_id,status' })]);
+  const [clinics, counts, plans, bills] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.list('appointments', { select: 'clinic_id,status' }), db.list('billing_plans', { order: 'sort' }).catch(() => []), db.list('clinic_billing', { select: 'clinic_id,plan_id,status,next_due' }).catch(() => [])]);
+  const billOf = id => bills.find(b => b.clinic_id === id);
   const n = id => counts.filter(a => a.clinic_id === id).length, done = id => counts.filter(a => a.clinic_id === id && a.status === 'finalizada').length;
   const f = q.get('f') || 'todos', shown = clinics.filter(c => f === 'todos' || (f === 'fora' ? !clinicOpen(c) : c.plan_status === f));
   return html`<div class="pagehead"><h1>Painel master · ConsultaOn</h1></div>
     <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="l">Consultórios</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Ativos (pagantes)</div><div class="v">${clinics.filter(c => c.plan_status === 'ativo').length}</div></div><div class="card kpi"><div class="l">Em teste</div><div class="v">${clinics.filter(c => c.plan_status === 'teste' && clinicOpen(c)).length}</div></div><div class="card kpi"><div class="l">Fora do ar</div><div class="v">${clinics.filter(c => !clinicOpen(c)).length}</div></div></div>
     <div class="card"><div class="seg">${[['todos', 'Todos'], ['ativo', 'Ativos'], ['teste', 'Em teste'], ['suspenso', 'Suspensos'], ['fora', 'Fora do ar']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
-      ${shown.length ? html`<div class="list">${shown.map(c => html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
+      ${shown.length ? html`<div class="list">${shown.map(c => html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${billOf(c.id)?.status === 'ativa' ? ' · assinatura ' + (billOf(c.id).plan_id || '') + (billOf(c.id).next_due ? ', próx. ' + fDate(billOf(c.id).next_due) : '') : billOf(c.id)?.status === 'cancelada' ? ' · assinatura cancelada' : ''}${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
         <span class="pill ${c.plan_status === 'ativo' ? 'ok' : c.plan_status === 'teste' ? 'warn' : 'bad'}">${c.plan_status}</span><a class="btn sm" href="#/m/${c.slug}" target="_blank">Página</a><button class="btn sm primary" data-act="mEdit" data-id="${c.id}">Gerenciar</button></div>`)}</div>` : html`<p class="muted">Nenhum consultório neste filtro.</p>`}</div>
+    <div class="card"><h2>Cobrança automática (Asaas)</h2>
+      <p class="small muted">Os consultórios assinam em Meu plano e pagam por PIX, boleto ou cartão. O pagamento ativa o consultório sozinho; 5 dias de atraso suspendem. Chave em Supabase → Edge Functions → Secrets: <code>ASAAS_API_KEY</code> e <code>ASAAS_ENV</code> (sandbox ou production).</p>
+      <div class="row"><button class="btn" data-act="mAsaasDiag">Testar chave do Asaas</button><button class="btn primary" data-act="mAsaasHook">Configurar webhook no Asaas</button></div>
+      <div class="list" style="margin-top:10px">${plans.map(p => html`<div class="li"><span class="grow"><span class="t">${p.name}${p.active ? '' : ' (inativo)'}</span><span class="tiny muted">${BRL(p.price)} ${p.cycle === 'YEARLY' ? 'por ano' : 'por mês'}${p.note ? ' · ' + p.note : ''}</span></span><button class="btn sm" data-act="mPlan" data-id="${p.id}">Editar</button></div>`)}</div>
+      <p class="tiny muted">Preço novo vale para quem assinar depois; assinaturas já criadas mantêm o valor.</p></div>
     <p class="tiny muted">Cada médico cria a conta em ${location.host}/#/criar-conta e ganha 14 dias de teste. Aqui você ativa, suspende, prorroga e redefine a senha do médico.</p>`;
 }, { need: 'master' });
+act('mAsaasDiag', async () => { const r = await db.fn('cobranca', { action: 'diagnostico' }); modal('Asaas', String(html`<p>Chave funcionando (${r.env === 'production' ? 'produção' : 'sandbox de testes'}).</p>${r.conta ? html`<p>Conta: <b>${r.conta}</b></p>` : ''}`)); });
+act('mAsaasHook', async () => { const r = await db.fn('cobranca', { action: 'webhook_setup' }); modal('Webhook configurado', String(html`<p>O Asaas vai avisar os pagamentos em:</p><p><code>${r.url}</code></p><p class="small muted">Ambiente: ${r.env === 'production' ? 'produção' : 'sandbox de testes'}.</p>`)); });
+act('mPlan', async el => {
+  const p = await db.one('billing_plans', { eq: { id: el.dataset.id } });
+  modal('Plano ' + p.name, String(html`<form data-form="mPlanSave" class="stack"><input type="hidden" name="id" value="${p.id}">
+    <div class="grid g2"><label class="fl">Nome<input class="in" name="name" value="${p.name}" required></label><label class="fl">Preço (R$)<input class="in" type="number" step="0.01" min="1" name="price" value="${p.price}" required></label></div>
+    <label class="fl">Destaque (opcional)<input class="in" name="note" value="${p.note || ''}" placeholder="ex.: 2 meses grátis"></label>
+    <label class="chk"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> Disponível para assinar</label>
+    <div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>`));
+});
+onForm('mPlanSave', async d => { const price = Number(String(d.price).replace(',', '.')); if (!(price > 0)) throw new Error('Preço inválido.'); await db.update('billing_plans', { id: d.id }, { name: d.name.trim(), price, note: d.note.trim() || null, active: !!d.active }); closeModal(); toast('Plano salvo.', 'ok'); router(); });
 act('mEdit', async el => {
   const c = await db.one('clinics', { eq: { id: el.dataset.id } });
   modal('Gerenciar · ' + c.name, String(html`<form data-form="mSave" class="stack"><input type="hidden" name="id" value="${c.id}">
