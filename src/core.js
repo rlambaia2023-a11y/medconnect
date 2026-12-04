@@ -84,14 +84,19 @@ function traduzErro(m) {
 /* ---------- Supabase (REST puro, sem bibliotecas) ---------- */
 const db = {
   async req(path, opt = {}, retry = true) {
-    const auth = AUTH.get();
+    const isToken = path.startsWith('/auth/v1/token');
+    let auth = AUTH.get();
+    /* login perto de vencer (ou vencido): renova antes de chamar, para não cair na tela de entrar */
+    if (retry && !isToken && auth?.refresh_token && auth.expires_at && auth.expires_at - Date.now() < 60e3 && navigator.onLine) { await Auth.refresh(); auth = AUTH.get(); }
     const headers = { apikey: CFG.key, 'Content-Type': 'application/json', ...(opt.headers || {}) };
     if (auth?.access_token) headers.Authorization = 'Bearer ' + auth.access_token;
     let res;
     try { res = await fetch(CFG.url + path, { method: opt.method || 'GET', headers, body: opt.rawBody || (opt.body !== undefined ? JSON.stringify(opt.body) : undefined) }); }
     catch { const e = new Error('Sem conexão com a internet.'); e.net = true; throw e; }
-    if (res.status === 401 && retry && auth?.refresh_token && !path.startsWith('/auth/')) { if (await Auth.refresh()) return db.req(path, opt, false); }
     const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+    /* login vencido: o Supabase responde 401 (REST) ou 403 "bad_jwt / token is expired" (/auth/v1/user) */
+    const expired = res.status === 401 || (res.status === 403 && /bad_jwt|expired|invalid claims/i.test(typeof data === 'string' ? data : JSON.stringify(data || '')));
+    if (expired && retry && !isToken && auth?.refresh_token) { if (await Auth.refresh()) return db.req(path, opt, false); }
     if (!res.ok) { const err = new Error(traduzErro(data?.error || data?.msg || data?.message || data?.error_description || ('Erro ' + res.status))); err.status = res.status; throw err; }
     return data;
   },
@@ -130,10 +135,20 @@ const Auth = {
     const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
     Auth.save(d); await loadSession(true);
   },
-  async refresh() {
-    const a = AUTH.get(); if (!a?.refresh_token) return false;
-    try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); Auth.save(d); return true; }
-    catch { AUTH.del(); return false; }
+  /* uma renovação por vez: várias chamadas em paralelo esperam a mesma (o refresh_token é de uso único) */
+  _ref: null,
+  refresh() {
+    if (Auth._ref) return Auth._ref;
+    const a = AUTH.get(); if (!a?.refresh_token) return Promise.resolve(false);
+    Auth._ref = (async () => {
+      try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); Auth.save(d); return true; }
+      catch (e) {
+        if (AUTH.get()?.refresh_token && AUTH.get().refresh_token !== a.refresh_token) return true; // outra aba já renovou
+        if (!e.net) AUTH.del(); return false;
+      } // sem internet: mantém o login guardado para tentar depois
+      finally { setTimeout(() => { Auth._ref = null; }, 0); }
+    })();
+    return Auth._ref;
   },
   async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } AUTH.del(); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
 };
