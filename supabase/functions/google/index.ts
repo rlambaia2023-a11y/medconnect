@@ -78,6 +78,18 @@ async function sendMail(token: string, from: { name: string; email: string }, to
   const r = await gapi(token, "https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", body: JSON.stringify({ raw: b64u(enc.encode(raw)) }) });
   if (!r.ok) throw new Error(`Gmail: ${r.data?.error?.message || r.status}`);
 }
+// envio pela Brevo (mesma conta usada no link de validação do cadastro)
+async function sendBrevo(c: any, to: { name: string; email: string }, subject: string, html: string): Promise<boolean> {
+  const key = Deno.env.get("BREVO_API_KEY");
+  if (!key) return false;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": key, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: String(c.name || "ConsultaOn").slice(0, 70), email: Deno.env.get("BREVO_SENDER") || "mh.cuidarsaude@gmail.com" }, to: [{ email: to.email, name: to.name }], ...(c.email ? { replyTo: { email: c.email } } : {}), subject, htmlContent: html }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+  return true;
+}
 function mailHtml(c: any, title: string, lines: string[], btn?: { text: string; url: string }) {
   const cor = /^#[0-9a-f]{6}$/i.test(c.color_primary || "") ? c.color_primary : "#00628C";
   return `<div style="font-family:Arial,sans-serif;max-width:540px;margin:auto;color:#141a33">
@@ -93,19 +105,20 @@ const STLABEL: Record<string, string> = { aguardando_pagamento: "Aguardando paga
 /* ---------- sincronizar uma consulta ---------- */
 async function sync(apptId: string, kind: string, oldSt: string | null, newSt: string) {
   const a = (await admin.from("appointments").select("*").eq("id", apptId).maybeSingle()).data; if (!a) return { skip: "consulta não encontrada" };
-  const link = (await admin.from("google_links").select("*").eq("clinic_id", a.clinic_id).maybeSingle()).data; if (!link) return { skip: "sem google" };
-  if (!CID || !CSECRET) return { skip: "google não configurado no servidor" };
+  // sem Google conectado (ou Google indisponível) o e-mail com o link da sala sai pela Brevo, igual ao link de validação
+  const link = CID && CSECRET ? (await admin.from("google_links").select("*").eq("clinic_id", a.clinic_id).maybeSingle()).data : null;
   const [c, p] = await Promise.all([
     admin.from("clinics").select("*").eq("id", a.clinic_id).single().then(r => r.data),
     admin.from("patients").select("id,name,email,phone").eq("id", a.patient_id).maybeSingle().then(r => r.data),
   ]);
-  const token = await tokenFromRefresh(link);
+  let token = "", tokErr = "";
+  if (link) { try { token = await tokenFromRefresh(link); } catch (e) { tokErr = (e as Error).message; } }
   const roomUrl = `${SITE}/#/sala/${a.id}`, areaUrl = `${SITE}/#/m/${c.slug}/entrar`;
   const done: string[] = [];
-  const errors: string[] = [];
+  const errors: string[] = tokErr ? [tokErr] : [];
 
   // Agenda Google
-  if (link.sync_calendar) {
+  if (link && token && link.sync_calendar) {
     try {
       const cal = encodeURIComponent(link.calendar_id || "primary");
       const base = `https://www.googleapis.com/calendar/v3/calendars/${cal}/events`;
@@ -132,8 +145,8 @@ async function sync(apptId: string, kind: string, oldSt: string | null, newSt: s
     } catch (e) { errors.push((e as Error).message); }
   }
 
-  // E-mail ao paciente pelo Gmail do consultório
-  if (link.send_emails && p?.email) {
+  // E-mail ao paciente: pelo Gmail do consultório quando conectado; senão (ou se o Gmail falhar) pela Brevo
+  if (p?.email && (!link || link.send_emails)) {
     let mail: { subject: string; title: string; lines: string[]; btn?: { text: string; url: string } } | null = null;
     const when = `<b>${esc(fDT(a.starts_at))}</b>`;
     const first = esc((p.name || "").split(" ")[0]);
@@ -156,10 +169,19 @@ async function sync(apptId: string, kind: string, oldSt: string | null, newSt: s
         lines: [`Olá, ${first}!`, `Sua consulta com ${esc(c.doctor_name)} agora é ${when}.`], btn: { text: "Abrir minha área", url: areaUrl } };
     }
     if (mail) {
-      try { await sendMail(token, { name: c.name, email: link.google_email }, { name: p.name, email: p.email }, mail.subject, mailHtml(c, mail.title, mail.lines, mail.btn), c.email || undefined); done.push("e-mail enviado"); }
-      catch (e) { errors.push((e as Error).message); }
+      const html = mailHtml(c, mail.title, mail.lines, mail.btn);
+      let sent = false;
+      if (link && token) {
+        try { await sendMail(token, { name: c.name, email: link.google_email }, { name: p.name, email: p.email }, mail.subject, html, c.email || undefined); sent = true; done.push("e-mail enviado"); }
+        catch (e) { errors.push((e as Error).message); }
+      }
+      if (!sent) {
+        try { if (await sendBrevo(c, { name: p.name, email: p.email }, mail.subject, html)) done.push("e-mail enviado (brevo)"); else errors.push("e-mail: envio automático não configurado (BREVO_API_KEY)"); }
+        catch (e) { errors.push("brevo: " + (e as Error).message); }
+      }
     }
   }
+  if (!link) { if (errors.length) console.error("sync", a.id, errors.join(" · ")); return { done, errors }; }
   await admin.from("google_links").update({ last_sync_at: new Date().toISOString(), last_error: errors.length ? errors.join(" · ").slice(0, 500) : null }).eq("clinic_id", a.clinic_id);
   return { done, errors };
 }

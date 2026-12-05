@@ -72,9 +72,21 @@ class Room {
   $(id) { return document.getElementById(id); }
   state(t) { const e = this.$('rState'); if (e) e.textContent = t; }
   async media() {
-    this.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { facingMode: this.facing, width: { ideal: 1280 }, height: { ideal: 720 } } });
-    this.$('vLocal').srcObject = this.local; this.state('Câmera pronta');
+    // câmera + microfone; se um dos dois falhar (sem câmera, bloqueado, em uso), entra com o que tiver.
+    // Sem nenhum, entra só assistindo/ouvindo: o outro lado continua aparecendo.
     this.loadIce();
+    const audio = { echoCancellation: true, noiseSuppression: true }, video = { facingMode: this.facing, width: { ideal: 1280 }, height: { ideal: 720 } };
+    let err = null;
+    for (const c of [{ audio, video }, { audio }, { video }]) {
+      try { this.local = await navigator.mediaDevices.getUserMedia(c); break; } catch (e) { err = err || e; }
+    }
+    if (!this.local) { this.local = new MediaStream(); this.noMedia = err; }
+    this.$('vLocal').srcObject = this.local;
+    const a = this.local.getAudioTracks().length, v = this.local.getVideoTracks().length;
+    this.state(a && v ? 'Câmera pronta' : a ? 'Sem câmera: você entra só com áudio' : v ? 'Sem microfone: o outro lado não vai te ouvir' : 'Sem câmera e microfone: você só vai ver e ouvir');
+    if (!a) this.$('bMic')?.classList.add('off');
+    if (!v) this.$('bCam')?.classList.add('off');
+    if (!a || !v) { const e = this.$('rLobbyErr'); if (e) e.textContent = (err?.name === 'NotAllowedError' ? 'O navegador bloqueou ' + (!a && !v ? 'câmera e microfone' : !v ? 'a câmera' : 'o microfone') + ' (libere no cadeado ao lado do endereço e recarregue). ' : '') + 'Você pode entrar mesmo assim.'; }
   }
   loadIce() {
     // servidores TURN (retransmissão) vêm do servidor, com credenciais temporárias
@@ -143,8 +155,17 @@ class Room {
     const ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...(this.ice && this.ice.length ? this.ice : (CFG.ice || []))];
     const pc = this.pc = new RTCPeerConnection({ iceServers: ice });
     this.local.getTracks().forEach(t => pc.addTrack(t, this.local));
+    // quem faz a oferta pede áudio e vídeo do outro lado mesmo sem câmera/microfone próprios
+    if (this.staff) for (const k of ['audio', 'video']) if (!this.local.getTracks().some(t => t.kind === k)) pc.addTransceiver(k, { direction: 'recvonly' });
     pc.onicecandidate = e => { if (e.candidate && pc === this.pc) this.send({ t: 'ice', c: e.candidate, sid: this.sid }); };
-    pc.ontrack = e => { const v = this.$('vRemote'); if (v.srcObject !== e.streams[0]) { v.srcObject = e.streams[0]; v.play().catch(() => { }); } };
+    pc.ontrack = e => {
+      const v = this.$('vRemote'); if (!v) return;
+      // o outro lado pode mandar a faixa sem stream (entrou sem câmera/microfone e ligou depois): junta numa stream só
+      const s = e.streams[0] || (v.srcObject instanceof MediaStream ? v.srcObject : new MediaStream());
+      if (!e.streams[0] && !s.getTracks().includes(e.track)) s.addTrack(e.track);
+      if (v.srcObject !== s) v.srcObject = s;
+      v.play().catch(() => { this.state('Toque na tela para ouvir o outro lado'); v.addEventListener('click', () => v.play().catch(() => { }), { once: true }); });
+    };
     // se em 20 s os aparelhos não se ligarem, explica em vez de ficar só "Conectando…"
     clearTimeout(this.stuckT);
     this.stuckT = setTimeout(() => { if (pc === this.pc && this.alive && pc.connectionState !== 'connected') this.state('Os dois aparelhos não conseguem se ligar por esta rede (precisa do servidor de retransmissão TURN)' + (this.c?.external_room_url ? '. Use a sala reserva.' : '.')); }, 20000);
@@ -177,6 +198,7 @@ class Room {
   toggle(kind) { const t = this.local?.getTracks().find(x => x.kind === kind); if (!t) return; t.enabled = !t.enabled; const b = this.$(kind === 'audio' ? 'bMic' : 'bCam'); b.classList.toggle('off', !t.enabled); b.innerHTML = String(icon(kind === 'audio' ? (t.enabled ? 'mic' : 'micoff') : (t.enabled ? 'cam' : 'camoff'))); }
   async replaceVideo(track) { const s = this.pc?.getSenders().find(x => x.track?.kind === 'video'); if (s) await s.replaceTrack(track); }
   async flip() {
+    if (!this.local?.getVideoTracks().length) { toast('Câmera indisponível neste aparelho.', 'bad'); return; }
     this.facing = this.facing === 'user' ? 'environment' : 'user';
     const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: this.facing } }); const nt = st.getVideoTracks()[0];
     const old = this.local.getVideoTracks()[0]; this.local.removeTrack(old); old.stop(); this.local.addTrack(nt); this.$('vLocal').srcObject = this.local; await this.replaceVideo(nt);
