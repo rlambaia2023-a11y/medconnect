@@ -4,6 +4,14 @@
 route('/', async () => {
   if (S.user) { go(homeOf()); return ''; }
   applyBrand(null);
+  /* preço público: vem de billing_plans (o master edita no painel); a reserva
+     abaixo é só para quando a leitura pública ainda não estiver liberada no
+     banco (migração 013) e repete os valores da migração 011/README */
+  const plans = await db.list('billing_plans', { eq: { active: true }, order: 'sort', select: 'id,name,cycle,months,price,note,sort' }).catch(() => []);
+  const shownPlans = plans.length ? plans : [
+    { name: 'Mensal', cycle: 'MONTHLY', price: 99, note: null },
+    { name: 'Anual', cycle: 'YEARLY', price: 990, note: '2 meses grátis' },
+  ];
   const F = [
     ['video', 'Sala de vídeo própria', 'A teleconsulta acontece dentro do sistema, no celular ou no computador. Sem instalar nada e sem depender de conta Google.'],
     ['brush', 'Com a sua marca', 'Seu nome, sua logomarca e suas cores na página de agendamento, na área do paciente e no painel.'],
@@ -21,7 +29,7 @@ route('/', async () => {
         <span class="kicker">${icon('sparkle')} Teleconsulta para médicos autônomos</span>
         <h1>Conecte seu consultório ao mundo.</h1>
         <p>O ConsultaOn é o seu consultório virtual completo: página de agendamento com a sua marca, pagamento antecipado, sala de espera e videochamada, tudo num só lugar. Você atende pacientes de qualquer cidade sem complicação.</p>
-        <div class="row"><a class="btn primary lg" href="#/criar-conta">Começar teste grátis de 14 dias</a><a class="btn lg" href="#/entrar">Já tenho conta</a></div>
+        <div class="row"><a class="btn primary lg" href="#/criar-conta">Enviar cadastro para aprovação</a><a class="btn lg" href="#/entrar">Já tenho conta</a></div>
         <p class="tiny muted">Sem cartão de crédito para testar. O cadastro passa pela aprovação do administrador master do ConsultaOn; depois de aprovado, seu link fica pronto.</p>
       </div>
       <div class="hero-v" aria-hidden="true">
@@ -34,10 +42,15 @@ route('/', async () => {
     </section>
     <section class="feats">${F.map(f => html`<div class="feat"><span class="fi">${icon(f[0])}</span><h3>${f[1]}</h3><p>${f[2]}</p></div>`)}</section>
     <section class="how"><h2>Como funciona</h2><ol>
-      <li><b>Crie seu consultório</b><span>Nome, registro profissional e e-mail. Depois da aprovação do administrador master, o seu link entra no ar.</span></li>
-      <li><b>Coloque sua marca</b><span>Envie a logomarca, escolha as cores, defina horários, valores e a chave PIX.</span></li>
+      <li><b>Envie seu cadastro</b><span>Nome, registro profissional, WhatsApp e e-mail. O cadastro fica aguardando a aprovação do administrador master do ConsultaOn.</span></li>
+      <li><b>Depois da aprovação</b><span>Você entra, o seu link fica pronto e começam os 14 dias grátis. Coloque sua marca, horários, valores e a chave PIX.</span></li>
       <li><b>Divulgue o link</b><span>Coloque na bio do Instagram e no WhatsApp. O paciente agenda, paga e entra na sala.</span></li>
-    </ol><a class="btn primary lg" href="#/criar-conta">Criar meu consultório agora</a></section>
+    </ol></section>
+    <section class="plans"><h2>Planos</h2>
+      <p class="muted">14 dias grátis depois da aprovação do cadastro, sem cartão de crédito para testar. A assinatura é paga pelo Asaas, por PIX, boleto ou cartão, e pode ser cancelada quando quiser.</p>
+      <div class="plan-grid">${shownPlans.map(pl => html`<div class="plan-card"><b>${pl.name}</b>${pl.note ? html` <span class="pill ok">${pl.note}</span>` : ''}<div class="plan-price">${BRL(pl.price)}<span class="tiny muted"> ${pl.cycle === 'YEARLY' ? 'por ano' : 'por mês'}${pl.cycle === 'YEARLY' ? ` (${BRL(pl.price / 12)}/mês)` : ''}</span></div></div>`)}</div>
+      <a class="btn primary lg" href="#/criar-conta">Enviar cadastro agora</a>
+    </section>
     <footer class="foot">ConsultaOn · Conecte seu consultório ao mundo. · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a> · Ideia e Criação: HarrisonCosta@2026</footer>
   </div>`;
 }, { shell: false });
@@ -140,7 +153,7 @@ route('/m/:slug', async ({ slug }, q) => {
         ${c.bio ? html`<p class="bio">${c.bio}</p>` : ''}
         <div class="row small">${c.whatsapp ? html`<a href="${waLink(c.whatsapp, 'Olá! Vim pela página de agendamento online.')}" target="_blank" rel="noopener">${icon('wa')} WhatsApp</a>` : ''}${c.instagram ? html`<a href="https://instagram.com/${c.instagram.replace(/^@/, '')}" target="_blank" rel="noopener">@${c.instagram.replace(/^@/, '')}</a>` : ''}<span class="pill accent">${icon('video')} Atendimento online</span></div></div></section>`;
   if (!c.open) return pubFrame(c, html`${header}<div class="card center"><h2>Agenda online temporariamente indisponível</h2><p class="muted">Fale com o consultório${c.whatsapp ? ' pelo WhatsApp' : ''} para marcar sua consulta.</p></div>`);
-  const access = S.user ? '' : html`<div class="card access"><div class="acc-col"><b>Já é paciente?</b><span class="small muted">Veja suas consultas, pagamentos e documentos.</span><a class="btn" href="#/m/${c.slug}/entrar">${icon('user')} Entrar</a></div><div class="acc-col"><b>Primeira vez aqui?</b><span class="small muted">Faça seu cadastro em 1 minuto e já agende.</span><a class="btn primary" href="#/m/${c.slug}/cadastro">${icon('plus')} Cadastrar novo paciente</a></div></div>`;
+  const access = S.user ? '' : html`<div class="card access"><div class="acc-col"><b>Já é paciente?</b><span class="small muted">Veja suas consultas, pagamentos e documentos.</span><a class="btn" href="#/m/${c.slug}/entrar">${icon('user')} Entrar</a></div><div class="acc-col"><b>Primeira vez aqui?</b><span class="small muted">Faça seu cadastro e já agende.</span><a class="btn primary" href="#/m/${c.slug}/cadastro">${icon('plus')} Cadastrar novo paciente</a></div></div>`;
   if (!type) return pubFrame(c, html`${header}${access}<h2 class="sect">Escolha a consulta</h2>
     <div class="grid g2 collapse">${types.map(t => html`<a class="card tcard" href="#/m/${c.slug}?t=${t.id}"><div class="row between"><h3>${t.name}</h3><b class="price">${Number(t.price) ? BRL(t.price) : 'Sem custo'}</b></div>${t.description ? html`<p class="small muted">${t.description}</p>` : ''}<div class="row small muted">${icon('clock')} ${t.duration_min} min · ${icon('video')} por vídeo</div><span class="btn primary sm">Ver horários ${icon('chev')}</span></a>`)}</div>
     ${!types.length ? html`<div class="card muted">Nenhum tipo de consulta disponível no momento.</div>` : ''}`);

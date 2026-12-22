@@ -55,13 +55,31 @@ async function makeInvite(clinic: any, patient: any, userId: string, by: string 
   if (sent) await admin.from("patient_invites").update({ email_sent: true }).eq("token", inv.token);
   return { link, email_sent: sent };
 }
+
+/* aprovação do cadastro pelo master (mesma regra da tela e da migração 013):
+   pendente/recusado não opera o consultório nem chamando a função direto;
+   quem já estava, quem está ativo e o master nunca são travados */
+const APPROVAL_SINCE = Date.parse("2026-12-22T11:53:00Z");
+function clinicApproved(c: any) {
+  if (!c) return false;
+  const m = String(c.master_notes || "").match(/\[consultaon:aprovacao=(pendente|aprovado|recusado)\]/);
+  if (m) return m[1] === "aprovado";
+  if (c.plan_status === "ativo") return true;
+  const created = Date.parse(c.created_at || "");
+  return !created || created < APPROVAL_SINCE;
+}
+async function clinicIsApproved(clinicId: string) {
+  const { data: c } = await admin.from("clinics").select("plan_status,created_at,master_notes").eq("id", clinicId).maybeSingle();
+  return clinicApproved(c);
+}
 async function staffOf(req: Request, clinicId: string) {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: me } = await admin.auth.getUser(jwt);
   if (!me?.user) return null;
   const staff = (await admin.from("clinic_members").select("user_id").eq("clinic_id", clinicId).eq("user_id", me.user.id).maybeSingle()).data;
   const isMaster = !!(await admin.from("platform_admins").select("email").eq("email", (me.user.email || "").toLowerCase()).maybeSingle()).data;
-  return staff || isMaster ? me.user : null;
+  if (isMaster) return me.user;
+  return staff && await clinicIsApproved(clinicId) ? me.user : null;
 }
 
 Deno.serve(async (req) => {
@@ -111,7 +129,7 @@ Deno.serve(async (req) => {
         const { data: p } = await admin.from("patients").select("user_id, clinic_id").eq("id", b.patient_id).maybeSingle();
         if (!p?.user_id) return fail("Este paciente ainda não tem conta de acesso.");
         const staff = (await admin.from("clinic_members").select("user_id").eq("clinic_id", p.clinic_id).eq("user_id", me.user.id).maybeSingle()).data;
-        if (!staff && !isMaster) return fail("Sem permissão.", 403);
+        if (!isMaster && !(staff && await clinicIsApproved(p.clinic_id))) return fail("Sem permissão.", 403);
         target = p.user_id;
       } else if (b.clinic_id && isMaster) {
         const { data: c } = await admin.from("clinics").select("owner_id").eq("id", b.clinic_id).maybeSingle();

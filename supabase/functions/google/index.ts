@@ -36,6 +36,23 @@ async function readState(s: string) {
   const [p, sig] = String(s || "").split("."); if (!p || !sig || sig !== await hmac(p)) return null;
   const o = JSON.parse(new TextDecoder().decode(fromB64u(p))); return o.e > Date.now() ? o : null;
 }
+
+/* aprovação do cadastro pelo master (mesma regra da tela e da migração 013):
+   pendente/recusado não opera o consultório nem chamando a função direto;
+   quem já estava, quem está ativo e o master nunca são travados */
+const APPROVAL_SINCE = Date.parse("2026-12-22T11:53:00Z");
+function clinicApproved(c: any) {
+  if (!c) return false;
+  const m = String(c.master_notes || "").match(/\[consultaon:aprovacao=(pendente|aprovado|recusado)\]/);
+  if (m) return m[1] === "aprovado";
+  if (c.plan_status === "ativo") return true;
+  const created = Date.parse(c.created_at || "");
+  return !created || created < APPROVAL_SINCE;
+}
+async function clinicIsApproved(clinicId: string) {
+  const { data: c } = await admin.from("clinics").select("plan_status,created_at,master_notes").eq("id", clinicId).maybeSingle();
+  return clinicApproved(c);
+}
 async function staffOf(req: Request, clinicId: string) {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt || !clinicId) return null;
@@ -43,7 +60,8 @@ async function staffOf(req: Request, clinicId: string) {
   if (!me?.user) return null;
   const staff = (await admin.from("clinic_members").select("user_id").eq("clinic_id", clinicId).eq("user_id", me.user.id).maybeSingle()).data;
   const isMaster = !!(await admin.from("platform_admins").select("email").eq("email", (me.user.email || "").toLowerCase()).maybeSingle()).data;
-  return staff || isMaster ? me.user : null;
+  if (isMaster) return me.user;
+  return staff && await clinicIsApproved(clinicId) ? me.user : null;
 }
 const fDT = (d: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
 const BRL = (v: number) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

@@ -75,4 +75,62 @@ ok('dist publicado contém a mesma regra', () => {
     assert.ok(dist.includes(trecho), 'faltou no dist: ' + trecho);
 });
 
+
+// item 5 da auditoria de 22/12/2026: página pública, preço, privacidade e banco
+const priv = readFileSync('src/legal/privacidade.html', 'utf8');
+const termos = readFileSync('src/legal/termos.html', 'utf8');
+const mig013 = readFileSync('supabase/migrations/013_aprovacao_no_banco.sql', 'utf8');
+const mig011 = readFileSync('supabase/migrations/011_cobranca_asaas.sql', 'utf8');
+const distTsx = readFileSync('dist/index.tsx', 'utf8');
+
+ok('página pública não promete link na hora nem em 1 minuto', () => {
+  assert.doesNotMatch(pub, /pronto na hora/);
+  assert.doesNotMatch(pub, /[Ee]m 1 minuto/);
+  assert.match(pub, /aguardando a aprovação do administrador master/);
+  assert.match(pub, /14 dias grátis depois da aprovação/);
+});
+ok('preço público vem de billing_plans, com reserva igual à migração 011', () => {
+  assert.match(pub, /db\.list\('billing_plans'/);
+  assert.match(mig011, /\('mensal', 'Mensal', 'MONTHLY', 1, 99\.00/);
+  assert.match(mig011, /\('anual', 'Anual', 'YEARLY', 12, 990\.00, '2 meses grátis'/);
+  assert.match(pub, /price: 99/);
+  assert.match(pub, /price: 990, note: '2 meses grátis'/);
+  assert.match(pub, /assinatura é paga pelo Asaas, por PIX, boleto ou cartão/);
+});
+ok('privacidade cita o Asaas da assinatura (uso confirmado no código)', () => {
+  assert.match(priv, /cobrança da assinatura do consultório \(Asaas/);
+  assert.match(priv, /CPF ou CNPJ, nome e e-mail de quem paga/);
+  assert.match(priv, /sem passar pelo Asaas/); // consulta paciente->consultório é direta
+  assert.match(termos, /aprovação do administrador master/);
+  assert.match(termos, /cobrada pelo Asaas/);
+});
+ok('migração 013 trava pendente no banco sem apagar nada', () => {
+  assert.match(mig013, /create or replace function public\.clinic_approved/);
+  assert.match(mig013, /2026-12-22T11:53:00Z/); // mesma data da regra na tela
+  assert.match(mig013, /as restrictive to authenticated/);
+  assert.match(mig013, /_staff_clinic_blocked\(clinic_id\)/);
+  assert.match(mig013, /create policy aprovacao_staff_upd on public\.clinics as restrictive/);
+  assert.match(mig013, /create policy aprovacao_staff on storage\.objects as restrictive/);
+  assert.match(mig013, /clinic_approved\(c\)\s+and \(c\.plan_status = 'ativo'/); // _clinic_open
+  assert.match(mig013, /create policy bp_read_public on public\.billing_plans for select to anon using \(active\)/);
+  // aditiva: nenhuma destruição de tabela, coluna ou dado
+  assert.doesNotMatch(mig013, /drop table|drop column|truncate|delete from|alter table .* drop/i);
+});
+ok('funções do servidor exigem consultório aprovado (master livre)', () => {
+  for (const f of ['conta', 'cobranca', 'google']) {
+    const fn = readFileSync(`supabase/functions/${f}/index.ts`, 'utf8');
+    assert.match(fn, /function clinicApproved\(c: any\)/, f);
+    assert.match(fn, /clinicIsApproved\(/, f);
+    assert.match(fn, /2026-12-22T11:53:00Z/, f);
+  }
+  const cob = readFileSync('supabase/functions/cobranca/index.ts', 'utf8');
+  assert.match(cob, /pendente não assina para furar a aprovação/);
+});
+ok('dist publicado contém planos, aprovação e privacidade com Asaas', () => {
+  for (const trecho of ['Enviar cadastro para aprovação', '14 dias grátis depois da aprovação', 'billing_plans'])
+    assert.ok(dist.includes(trecho), 'faltou no dist/index.html: ' + trecho);
+  assert.ok(distTsx.includes('cobrança da assinatura do consultório (Asaas'), 'faltou Asaas na privacidade do dist/index.tsx');
+  assert.doesNotMatch(dist, /pronto na hora/);
+});
+
 console.log(`\n${n} testes passaram.`);

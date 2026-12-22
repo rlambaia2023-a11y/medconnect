@@ -45,10 +45,29 @@ async function userOf(req: Request) {
 async function isMaster(user: any) {
   return !!(await admin.from("platform_admins").select("email").eq("email", (user?.email || "").toLowerCase()).maybeSingle()).data;
 }
+
+/* aprovação do cadastro pelo master (mesma regra da tela e da migração 013):
+   pendente/recusado não opera o consultório nem chamando a função direto;
+   quem já estava, quem está ativo e o master nunca são travados */
+const APPROVAL_SINCE = Date.parse("2026-12-22T11:53:00Z");
+function clinicApproved(c: any) {
+  if (!c) return false;
+  const m = String(c.master_notes || "").match(/\[consultaon:aprovacao=(pendente|aprovado|recusado)\]/);
+  if (m) return m[1] === "aprovado";
+  if (c.plan_status === "ativo") return true;
+  const created = Date.parse(c.created_at || "");
+  return !created || created < APPROVAL_SINCE;
+}
+async function clinicIsApproved(clinicId: string) {
+  const { data: c } = await admin.from("clinics").select("plan_status,created_at,master_notes").eq("id", clinicId).maybeSingle();
+  return clinicApproved(c);
+}
 async function canManage(user: any, clinicId: string) {
   if (!user || !clinicId) return false;
+  if (await isMaster(user)) return true;
   const m = (await admin.from("clinic_members").select("role").eq("clinic_id", clinicId).eq("user_id", user.id).maybeSingle()).data;
-  return m?.role === "medico" || await isMaster(user);
+  /* pendente não assina para furar a aprovação: pagar não aprova o cadastro */
+  return m?.role === "medico" && await clinicIsApproved(clinicId);
 }
 
 /* ---------- utilitários ---------- */
