@@ -4,12 +4,17 @@
 Plataforma de atendimento online para médicos autônomos, vendida por assinatura. Cada médico cria a conta, coloca nome, logomarca e cores, e ganha o link próprio de agendamento (`/#/m/<endereco>`). Sistema separado do PEPMH: banco, servidor e código próprios.
 
 ## Módulos
-- **Apresentação** (`/#/`) para médicos, com teste grátis de 14 dias (`/#/criar-conta`).
+- **Apresentação** (`/#/`) para médicos, com cadastro em `/#/criar-conta` sujeito à aprovação do administrador master; depois de aprovado, teste grátis de 14 dias.
 - **Página do médico** (`/#/m/<endereco>`): foto, apresentação, tipos de consulta com valor, horários livres, cadastro obrigatório do paciente (nome, CPF, nascimento, e-mail, senha, WhatsApp), termo de teleconsulta (Res. CFM 2.314/2022) e aceite das condições de pagamento.
 - **Área do paciente** (`/#/minha-area`): consultas, PIX, envio de comprovante (1ª/2ª parte), sala de espera, entrar na consulta, cancelar até 2 h antes, documentos do médico, envio de exames, pesquisa de atendimento (3 perguntas).
 - **Painel do médico**: início com link, checklist e "Hoje no consultório virtual" (em atendimento, sala de espera, próximas), agenda semanal com bloqueios, consulta (pagamento, anotações, documentos, status), pacientes (ficha e nova senha), financeiro (conferir comprovantes), avaliações, marca e página (logo, foto, cores, textos, endereço do link), consultas e valores, horários, regras de pagamento (50%+50%, integral ou sem antecipação; prazos; cancelamento automático), sala reserva e meu plano (assinatura automática pelo Asaas). Sino de avisos.
 - **Sala de vídeo própria** (`/#/sala/<id>`): WebRTC ponto a ponto, sinalização por WebSocket no próprio servidor (`/ws`), chat, microfone/câmera, trocar câmera, compartilhar tela, painel de anotações e "Finalizar consulta".
-- **Painel master** (`/#/master`, conta `mh.cuidarsaude@gmail.com`): consultórios, teste/ativo/suspenso, prorrogar, pago até, anotações e redefinir senha do médico.
+- **Painel master** (`/#/master`, conta `mh.cuidarsaude@gmail.com`): aprovar/recusar cadastros novos, consultórios, teste/ativo/suspenso, prorrogar, pago até, anotações e redefinir senha do médico.
+
+## Aprovação de cadastro novo (desde 22/12/2026)
+- Médico que se cadastra em `/#/criar-conta` volta para a tela de entrar com o aviso de que está **aguardando aprovação do administrador master**; tentando entrar antes da aprovação, vê a mesma mensagem e não entra. Recusado/desativado vê mensagem própria.
+- O master aprova ou recusa em `/#/master` (filtro **Pendentes**, botões **Aprovar**/**Recusar**, ou em **Gerenciar → Aprovação do cadastro**). Ao aprovar, o médico entra normalmente e os 14 dias de teste começam na aprovação (pago até no futuro mantém **ativo**).
+- Consultórios criados antes de 22/12/2026 e consultórios ativos nunca são travados por essa regra. O estado fica registrado em `clinics.master_notes` (campo que só o master altera, pelo gatilho `_guard_plan`), sem migração nova. Testes: `node tests/aprovacao-cadastro.test.mjs`.
 
 ## Status da consulta
 Aguardando confirmação de pagamento → Confirmado (quando o consultório confirma o mínimo: 50% ou integral) → Em andamento (ao atender) → Consulta finalizada. Também: Cancelada (pelo paciente, pelo consultório ou automática por falta de comprovante) e Faltou.

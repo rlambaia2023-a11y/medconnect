@@ -127,6 +127,32 @@ const db = {
   publicUrl: path => path ? `${CFG.url}/storage/v1/object/public/marcas/${path}` : '',
 };
 
+/* ---------- aprovação do cadastro pelo administrador master ----------
+   Cadastro novo de médico nasce pendente e só entra depois que o master aprova
+   no painel (#/master). O estado fica registrado em master_notes, campo que só
+   o master altera (gatilho _guard_plan no banco). Consultórios criados antes
+   desta regra e consultórios ativos nunca são travados. */
+/* aprovacao:inicio */
+const APPROVAL_SINCE = '2026-12-22T11:53:00Z';
+const APPROVAL_MARK = /\[consultaon:aprovacao=(pendente|aprovado|recusado)\]/;
+function approvalMark(c) { const m = String(c?.master_notes || '').match(APPROVAL_MARK); return m ? m[1] : null; }
+function approvalNotes(c) { return String(c?.master_notes || '').replace(APPROVAL_MARK, '').trim(); }
+function withApprovalMark(notes, status) { const base = String(notes || '').replace(APPROVAL_MARK, '').trim(); const mark = `[consultaon:aprovacao=${status}]`; return base ? mark + '\n' + base : mark; }
+function clinicApproval(c) {
+  if (!c) return 'aprovado';
+  const mark = approvalMark(c); if (mark) return mark;
+  if (c.plan_status === 'ativo') return 'aprovado';
+  const created = Date.parse(c.created_at || '');
+  if (!created || created < Date.parse(APPROVAL_SINCE)) return 'aprovado';
+  return 'pendente';
+}
+function approvalMessage(status) {
+  if (status === 'recusado') return 'Seu cadastro no ConsultaOn foi recusado/desativado pelo administrador master. Se você acha que houve engano, fale com o suporte do ConsultaOn.';
+  return 'Seu cadastro no ConsultaOn está aguardando aprovação do administrador master. Assim que for aprovado, você poderá entrar normalmente com seu e-mail e senha.';
+}
+function approvalBlocked(c) { const s = clinicApproval(c); return s === 'aprovado' ? null : s; }
+/* aprovacao:fim */
+
 /* ---------- login ---------- */
 const S = { user: null, clinic: null, member: null, master: false, patients: [], ready: false };
 const Auth = {
@@ -134,6 +160,9 @@ const Auth = {
   async login(email, password) {
     const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
     Auth.save(d); await loadSession(true);
+    const blocked = !S.master && S.member ? approvalBlocked(S.clinic) : null;
+    if (blocked && !S.patients.length) { clearSession(); throw new Error(approvalMessage(blocked)); }
+    if (blocked) { S.member = null; S.clinic = null; throw new Error(approvalMessage(blocked) + ' Você continua podendo usar sua área de paciente.'); }
   },
   /* uma renovação por vez: várias chamadas em paralelo esperam a mesma (o refresh_token é de uso único) */
   _ref: null,
@@ -179,6 +208,7 @@ async function loadSession(force) {
   applyBrand(S.clinic || S.pclinic);
   if (typeof Sync !== 'undefined') { Sync.count().then(n => { if (n && navigator.onLine) Sync.flush(); }); setTimeout(() => offWarm(), 1500); }
 }
+function clearSession() { AUTH.del(); LS.del('co_sess'); LS.del('co_sess_tab'); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); }
 const isStaff = () => !!S.member;
 const isPatient = () => !!S.user && !S.member;
 
@@ -204,6 +234,13 @@ async function router() {
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
   const q = new URLSearchParams(qs || '');
   await loadSession();
+  const blocked = S.user && !S.master && S.member ? approvalBlocked(S.clinic) : null;
+  if (blocked && S.patients.length) { S.member = null; S.clinic = null; toast(approvalMessage(blocked), 'bad'); }
+  else if (blocked) {
+    clearSession();
+    if (path === '/entrar') { if (!q.get('aviso')) { go('#/entrar?aviso=' + blocked); return; } }
+    else if (path !== '/criar-conta' && !path.startsWith('/m/')) { go('#/entrar?aviso=' + blocked); return; }
+  }
   let m = null, r = null;
   for (const x of ROUTES) { m = path.match(x.re); if (m) { r = x; break; } }
   if (!r) { go(S.user ? homeOf() : '#/'); return; }

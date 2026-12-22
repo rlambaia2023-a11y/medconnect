@@ -22,7 +22,7 @@ route('/', async () => {
         <h1>Conecte seu consultório ao mundo.</h1>
         <p>O ConsultaOn é o seu consultório virtual completo: página de agendamento com a sua marca, pagamento antecipado, sala de espera e videochamada, tudo num só lugar. Você atende pacientes de qualquer cidade sem complicação.</p>
         <div class="row"><a class="btn primary lg" href="#/criar-conta">Começar teste grátis de 14 dias</a><a class="btn lg" href="#/entrar">Já tenho conta</a></div>
-        <p class="tiny muted">Sem cartão de crédito para testar. Seu link fica pronto na hora.</p>
+        <p class="tiny muted">Sem cartão de crédito para testar. O cadastro passa pela aprovação do administrador master do ConsultaOn; depois de aprovado, seu link fica pronto.</p>
       </div>
       <div class="hero-v" aria-hidden="true">
         <div class="mock">
@@ -34,7 +34,7 @@ route('/', async () => {
     </section>
     <section class="feats">${F.map(f => html`<div class="feat"><span class="fi">${icon(f[0])}</span><h3>${f[1]}</h3><p>${f[2]}</p></div>`)}</section>
     <section class="how"><h2>Como funciona</h2><ol>
-      <li><b>Crie seu consultório</b><span>Nome, registro profissional e e-mail. Em 1 minuto o seu link está no ar.</span></li>
+      <li><b>Crie seu consultório</b><span>Nome, registro profissional e e-mail. Depois da aprovação do administrador master, o seu link entra no ar.</span></li>
       <li><b>Coloque sua marca</b><span>Envie a logomarca, escolha as cores, defina horários, valores e a chave PIX.</span></li>
       <li><b>Divulgue o link</b><span>Coloque na bio do Instagram e no WhatsApp. O paciente agenda, paga e entra na sala.</span></li>
     </ol><a class="btn primary lg" href="#/criar-conta">Criar meu consultório agora</a></section>
@@ -47,9 +47,10 @@ route('/entrar', async (_, q) => {
   if (q.get('aba') === '1') { try { if (!TAB.on()) { sessionStorage.setItem('mc_tab', '1'); S.ready = false; S.user = null; await loadSession(true); } } catch { } }
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
   if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
+  const aviso = q.get('cadastro') === 'pendente' ? 'Cadastro recebido! Seu consultório está aguardando aprovação do administrador master do ConsultaOn. Assim que for aprovado, entre aqui com seu e-mail e senha.' : q.get('aviso') === 'pendente' ? approvalMessage('pendente') : q.get('aviso') === 'recusado' ? approvalMessage('recusado') : '';
   return html`<div class="authbox card">
     <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
-    <h1>Entrar</h1>${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
+    <h1>Entrar</h1>${aviso ? html`<div class="termo warnbox" role="alert">${aviso}</div>` : ''}${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
       <label class="fl">E-mail<input class="in" name="email" type="email" required autocomplete="email"></label>
@@ -73,7 +74,7 @@ route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
     <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
-    <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe ConsultaOn.</p>
+    <h1>Crie seu consultório online</h1><p class="muted small">Preencha o cadastro. Ele fica aguardando aprovação do administrador master do ConsultaOn; depois de aprovado, você entra e começa os 14 dias grátis.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required placeholder="Dra. Ana Lima"></label>
       <label class="fl">Registro profissional<input class="in" name="council" required placeholder="CRM-BA 12345"></label>
@@ -85,7 +86,7 @@ route('/criar-conta', async () => {
       <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
       <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a> (LGPD) do ConsultaOn.</label>
       <div class="formerr hidden span2"></div>
-      <button class="btn primary block span2">Criar meu consultório</button>
+      <button class="btn primary block span2">Enviar cadastro para aprovação</button>
     </form>
     <p class="small center">Já tem conta? <a href="#/entrar">Entrar</a></p>
   </div>`;
@@ -93,10 +94,20 @@ route('/criar-conta', async () => {
 onForm('signupDoctor', async d => {
   if (d.password !== d.password2) throw new Error('As senhas não conferem.');
   if (onlyDigits(d.whatsapp).length < 10) throw new Error('Informe o WhatsApp com DDD.');
-  const r = await db.fn('conta', { action: 'signup_medico', ...d });
-  await Auth.login(d.email, d.password);
-  toast('Consultório criado! Seu link: ' + siteUrl('/m/' + r.slug), 'ok');
-  go('#/painel?novo=1');
+  await db.fn('conta', { action: 'signup_medico', ...d });
+  /* cadastro novo nasce pendente: fecha tipos e horários para a página não receber
+     agendamento antes da aprovação, encerra a sessão e volta para a tela de entrar */
+  try {
+    const sess = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: d.email.trim().toLowerCase(), password: d.password } });
+    Auth.save(sess); await loadSession(true);
+    if (S.clinic?.id) await Promise.allSettled([
+      db.req(`/rest/v1/consult_types?clinic_id=eq.${S.clinic.id}`, { method: 'PATCH', body: { active: false } }),
+      db.req(`/rest/v1/availability?clinic_id=eq.${S.clinic.id}`, { method: 'DELETE' }),
+    ]);
+  } catch { }
+  clearSession();
+  toast('Cadastro recebido! Aguardando aprovação do administrador master.', 'ok');
+  go('#/entrar?cadastro=pendente');
 });
 
 /* ---------- página pública do médico + agendamento ---------- */

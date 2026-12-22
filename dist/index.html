@@ -376,6 +376,32 @@ const db = {
   publicUrl: path => path ? `${CFG.url}/storage/v1/object/public/marcas/${path}` : '',
 };
 
+/* ---------- aprovação do cadastro pelo administrador master ----------
+   Cadastro novo de médico nasce pendente e só entra depois que o master aprova
+   no painel (#/master). O estado fica registrado em master_notes, campo que só
+   o master altera (gatilho _guard_plan no banco). Consultórios criados antes
+   desta regra e consultórios ativos nunca são travados. */
+/* aprovacao:inicio */
+const APPROVAL_SINCE = '2026-12-22T11:53:00Z';
+const APPROVAL_MARK = /\[consultaon:aprovacao=(pendente|aprovado|recusado)\]/;
+function approvalMark(c) { const m = String(c?.master_notes || '').match(APPROVAL_MARK); return m ? m[1] : null; }
+function approvalNotes(c) { return String(c?.master_notes || '').replace(APPROVAL_MARK, '').trim(); }
+function withApprovalMark(notes, status) { const base = String(notes || '').replace(APPROVAL_MARK, '').trim(); const mark = `[consultaon:aprovacao=${status}]`; return base ? mark + '\n' + base : mark; }
+function clinicApproval(c) {
+  if (!c) return 'aprovado';
+  const mark = approvalMark(c); if (mark) return mark;
+  if (c.plan_status === 'ativo') return 'aprovado';
+  const created = Date.parse(c.created_at || '');
+  if (!created || created < Date.parse(APPROVAL_SINCE)) return 'aprovado';
+  return 'pendente';
+}
+function approvalMessage(status) {
+  if (status === 'recusado') return 'Seu cadastro no ConsultaOn foi recusado/desativado pelo administrador master. Se você acha que houve engano, fale com o suporte do ConsultaOn.';
+  return 'Seu cadastro no ConsultaOn está aguardando aprovação do administrador master. Assim que for aprovado, você poderá entrar normalmente com seu e-mail e senha.';
+}
+function approvalBlocked(c) { const s = clinicApproval(c); return s === 'aprovado' ? null : s; }
+/* aprovacao:fim */
+
 /* ---------- login ---------- */
 const S = { user: null, clinic: null, member: null, master: false, patients: [], ready: false };
 const Auth = {
@@ -383,6 +409,9 @@ const Auth = {
   async login(email, password) {
     const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
     Auth.save(d); await loadSession(true);
+    const blocked = !S.master && S.member ? approvalBlocked(S.clinic) : null;
+    if (blocked && !S.patients.length) { clearSession(); throw new Error(approvalMessage(blocked)); }
+    if (blocked) { S.member = null; S.clinic = null; throw new Error(approvalMessage(blocked) + ' Você continua podendo usar sua área de paciente.'); }
   },
   /* uma renovação por vez: várias chamadas em paralelo esperam a mesma (o refresh_token é de uso único) */
   _ref: null,
@@ -428,6 +457,7 @@ async function loadSession(force) {
   applyBrand(S.clinic || S.pclinic);
   if (typeof Sync !== 'undefined') { Sync.count().then(n => { if (n && navigator.onLine) Sync.flush(); }); setTimeout(() => offWarm(), 1500); }
 }
+function clearSession() { AUTH.del(); LS.del('co_sess'); LS.del('co_sess_tab'); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); }
 const isStaff = () => !!S.member;
 const isPatient = () => !!S.user && !S.member;
 
@@ -453,6 +483,13 @@ async function router() {
   const [path, qs] = (location.hash.slice(1) || '/').split('?');
   const q = new URLSearchParams(qs || '');
   await loadSession();
+  const blocked = S.user && !S.master && S.member ? approvalBlocked(S.clinic) : null;
+  if (blocked && S.patients.length) { S.member = null; S.clinic = null; toast(approvalMessage(blocked), 'bad'); }
+  else if (blocked) {
+    clearSession();
+    if (path === '/entrar') { if (!q.get('aviso')) { go('#/entrar?aviso=' + blocked); return; } }
+    else if (path !== '/criar-conta' && !path.startsWith('/m/')) { go('#/entrar?aviso=' + blocked); return; }
+  }
   let m = null, r = null;
   for (const x of ROUTES) { m = path.match(x.re); if (m) { r = x; break; } }
   if (!r) { go(S.user ? homeOf() : '#/'); return; }
@@ -1018,7 +1055,7 @@ route('/', async () => {
         <h1>Conecte seu consultório ao mundo.</h1>
         <p>O ConsultaOn é o seu consultório virtual completo: página de agendamento com a sua marca, pagamento antecipado, sala de espera e videochamada, tudo num só lugar. Você atende pacientes de qualquer cidade sem complicação.</p>
         <div class="row"><a class="btn primary lg" href="#/criar-conta">Começar teste grátis de 14 dias</a><a class="btn lg" href="#/entrar">Já tenho conta</a></div>
-        <p class="tiny muted">Sem cartão de crédito para testar. Seu link fica pronto na hora.</p>
+        <p class="tiny muted">Sem cartão de crédito para testar. O cadastro passa pela aprovação do administrador master do ConsultaOn; depois de aprovado, seu link fica pronto.</p>
       </div>
       <div class="hero-v" aria-hidden="true">
         <div class="mock">
@@ -1030,7 +1067,7 @@ route('/', async () => {
     </section>
     <section class="feats">${F.map(f => html`<div class="feat"><span class="fi">${icon(f[0])}</span><h3>${f[1]}</h3><p>${f[2]}</p></div>`)}</section>
     <section class="how"><h2>Como funciona</h2><ol>
-      <li><b>Crie seu consultório</b><span>Nome, registro profissional e e-mail. Em 1 minuto o seu link está no ar.</span></li>
+      <li><b>Crie seu consultório</b><span>Nome, registro profissional e e-mail. Depois da aprovação do administrador master, o seu link entra no ar.</span></li>
       <li><b>Coloque sua marca</b><span>Envie a logomarca, escolha as cores, defina horários, valores e a chave PIX.</span></li>
       <li><b>Divulgue o link</b><span>Coloque na bio do Instagram e no WhatsApp. O paciente agenda, paga e entra na sala.</span></li>
     </ol><a class="btn primary lg" href="#/criar-conta">Criar meu consultório agora</a></section>
@@ -1043,9 +1080,10 @@ route('/entrar', async (_, q) => {
   if (q.get('aba') === '1') { try { if (!TAB.on()) { sessionStorage.setItem('mc_tab', '1'); S.ready = false; S.user = null; await loadSession(true); } } catch { } }
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
   if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
+  const aviso = q.get('cadastro') === 'pendente' ? 'Cadastro recebido! Seu consultório está aguardando aprovação do administrador master do ConsultaOn. Assim que for aprovado, entre aqui com seu e-mail e senha.' : q.get('aviso') === 'pendente' ? approvalMessage('pendente') : q.get('aviso') === 'recusado' ? approvalMessage('recusado') : '';
   return html`<div class="authbox card">
     <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
-    <h1>Entrar</h1>${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
+    <h1>Entrar</h1>${aviso ? html`<div class="termo warnbox" role="alert">${aviso}</div>` : ''}${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
       <label class="fl">E-mail<input class="in" name="email" type="email" required autocomplete="email"></label>
@@ -1069,7 +1107,7 @@ route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
     <div class="center">${raw('<img src="/logo.png" alt="ConsultaOn · Conecte seu consultório ao mundo." class="authlogo">')}</div>
-    <h1>Crie seu consultório online</h1><p class="muted small">14 dias grátis. Depois você escolhe o plano com a equipe ConsultaOn.</p>
+    <h1>Crie seu consultório online</h1><p class="muted small">Preencha o cadastro. Ele fica aguardando aprovação do administrador master do ConsultaOn; depois de aprovado, você entra e começa os 14 dias grátis.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required placeholder="Dra. Ana Lima"></label>
       <label class="fl">Registro profissional<input class="in" name="council" required placeholder="CRM-BA 12345"></label>
@@ -1081,7 +1119,7 @@ route('/criar-conta', async () => {
       <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
       <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a> (LGPD) do ConsultaOn.</label>
       <div class="formerr hidden span2"></div>
-      <button class="btn primary block span2">Criar meu consultório</button>
+      <button class="btn primary block span2">Enviar cadastro para aprovação</button>
     </form>
     <p class="small center">Já tem conta? <a href="#/entrar">Entrar</a></p>
   </div>`;
@@ -1089,10 +1127,20 @@ route('/criar-conta', async () => {
 onForm('signupDoctor', async d => {
   if (d.password !== d.password2) throw new Error('As senhas não conferem.');
   if (onlyDigits(d.whatsapp).length < 10) throw new Error('Informe o WhatsApp com DDD.');
-  const r = await db.fn('conta', { action: 'signup_medico', ...d });
-  await Auth.login(d.email, d.password);
-  toast('Consultório criado! Seu link: ' + siteUrl('/m/' + r.slug), 'ok');
-  go('#/painel?novo=1');
+  await db.fn('conta', { action: 'signup_medico', ...d });
+  /* cadastro novo nasce pendente: fecha tipos e horários para a página não receber
+     agendamento antes da aprovação, encerra a sessão e volta para a tela de entrar */
+  try {
+    const sess = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: d.email.trim().toLowerCase(), password: d.password } });
+    Auth.save(sess); await loadSession(true);
+    if (S.clinic?.id) await Promise.allSettled([
+      db.req(`/rest/v1/consult_types?clinic_id=eq.${S.clinic.id}`, { method: 'PATCH', body: { active: false } }),
+      db.req(`/rest/v1/availability?clinic_id=eq.${S.clinic.id}`, { method: 'DELETE' }),
+    ]);
+  } catch { }
+  clearSession();
+  toast('Cadastro recebido! Aguardando aprovação do administrador master.', 'ok');
+  go('#/entrar?cadastro=pendente');
 });
 
 /* ---------- página pública do médico + agendamento ---------- */
@@ -1846,18 +1894,18 @@ route('/master', async (_, q) => {
   const [clinics, counts, plans, bills] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.list('appointments', { select: 'clinic_id,status' }), db.list('billing_plans', { order: 'sort' }).catch(() => []), db.list('clinic_billing', { select: 'clinic_id,plan_id,status,next_due' }).catch(() => [])]);
   const billOf = id => bills.find(b => b.clinic_id === id);
   const n = id => counts.filter(a => a.clinic_id === id).length, done = id => counts.filter(a => a.clinic_id === id && a.status === 'finalizada').length;
-  const f = q.get('f') || 'todos', shown = clinics.filter(c => f === 'todos' || (f === 'fora' ? !clinicOpen(c) : c.plan_status === f));
+  const f = q.get('f') || 'todos', shown = clinics.filter(c => f === 'todos' || (f === 'fora' ? !clinicOpen(c) : (f === 'pendente' || f === 'recusado') ? clinicApproval(c) === f : c.plan_status === f));
   return html`<div class="pagehead"><h1>Painel master · ConsultaOn</h1></div>
-    <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="l">Consultórios</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Ativos (pagantes)</div><div class="v">${clinics.filter(c => c.plan_status === 'ativo').length}</div></div><div class="card kpi"><div class="l">Em teste</div><div class="v">${clinics.filter(c => c.plan_status === 'teste' && clinicOpen(c)).length}</div></div><div class="card kpi"><div class="l">Fora do ar</div><div class="v">${clinics.filter(c => !clinicOpen(c)).length}</div></div></div>
-    <div class="card"><div class="seg">${[['todos', 'Todos'], ['ativo', 'Ativos'], ['teste', 'Em teste'], ['suspenso', 'Suspensos'], ['fora', 'Fora do ar']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
-      ${shown.length ? html`<div class="list">${shown.map(c => html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${billOf(c.id)?.status === 'ativa' ? ' · assinatura ' + (billOf(c.id).plan_id || '') + (billOf(c.id).next_due ? ', próx. ' + fDate(billOf(c.id).next_due) : '') : billOf(c.id)?.status === 'cancelada' ? ' · assinatura cancelada' : ''}${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
-        <span class="pill ${c.plan_status === 'ativo' ? 'ok' : c.plan_status === 'teste' ? 'warn' : 'bad'}">${c.plan_status}</span><a class="btn sm" href="#/m/${c.slug}" target="_blank">Página</a><button class="btn sm primary" data-act="mEdit" data-id="${c.id}">Gerenciar</button></div>`)}</div>` : html`<p class="muted">Nenhum consultório neste filtro.</p>`}</div>
+    <div class="grid g4" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"><div class="card kpi"><div class="l">Consultórios</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Aguardando aprovação</div><div class="v">${clinics.filter(c => clinicApproval(c) === 'pendente').length}</div></div><div class="card kpi"><div class="l">Ativos (pagantes)</div><div class="v">${clinics.filter(c => c.plan_status === 'ativo').length}</div></div><div class="card kpi"><div class="l">Em teste</div><div class="v">${clinics.filter(c => c.plan_status === 'teste' && clinicOpen(c)).length}</div></div><div class="card kpi"><div class="l">Fora do ar</div><div class="v">${clinics.filter(c => !clinicOpen(c)).length}</div></div></div>
+    <div class="card"><div class="seg">${[['todos', 'Todos'], ['pendente', 'Pendentes'], ['recusado', 'Recusados'], ['ativo', 'Ativos'], ['teste', 'Em teste'], ['suspenso', 'Suspensos'], ['fora', 'Fora do ar']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
+      ${shown.length ? html`<div class="list">${shown.map(c => { const ap = clinicApproval(c); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${billOf(c.id)?.status === 'ativa' ? ' · assinatura ' + (billOf(c.id).plan_id || '') + (billOf(c.id).next_due ? ', próx. ' + fDate(billOf(c.id).next_due) : '') : billOf(c.id)?.status === 'cancelada' ? ' · assinatura cancelada' : ''}${approvalNotes(c) ? ' · ' + approvalNotes(c) : ''}</span></span>
+        <span class="pill ${ap === 'pendente' ? 'warn' : ap === 'recusado' ? 'bad' : c.plan_status === 'ativo' ? 'ok' : c.plan_status === 'teste' ? 'warn' : 'bad'}">${ap === 'pendente' ? 'aguardando aprovação' : ap === 'recusado' ? 'recusado' : c.plan_status}</span><a class="btn sm" href="#/m/${c.slug}" target="_blank">Página</a>${ap !== 'aprovado' ? html`<button class="btn sm primary" data-act="mApprove" data-id="${c.id}">Aprovar</button>` : ''}${ap === 'pendente' ? html`<button class="btn sm" data-act="mReject" data-id="${c.id}">Recusar</button>` : ''}<button class="btn sm ${ap === 'aprovado' ? 'primary' : ''}" data-act="mEdit" data-id="${c.id}">Gerenciar</button></div>`; })}</div>` : html`<p class="muted">Nenhum consultório neste filtro.</p>`}</div>
     <div class="card"><h2>Cobrança automática (Asaas)</h2>
       <p class="small muted">Os consultórios assinam em Meu plano e pagam por PIX, boleto ou cartão. O pagamento ativa o consultório sozinho; 5 dias de atraso suspendem. Chave em Supabase → Edge Functions → Secrets: <code>ASAAS_API_KEY</code> e <code>ASAAS_ENV</code> (sandbox ou production).</p>
       <div class="row"><button class="btn" data-act="mAsaasDiag">Testar chave do Asaas</button><button class="btn primary" data-act="mAsaasHook">Configurar webhook no Asaas</button></div>
       <div class="list" style="margin-top:10px">${plans.map(p => html`<div class="li"><span class="grow"><span class="t">${p.name}${p.active ? '' : ' (inativo)'}</span><span class="tiny muted">${BRL(p.price)} ${p.cycle === 'YEARLY' ? 'por ano' : 'por mês'}${p.note ? ' · ' + p.note : ''}</span></span><button class="btn sm" data-act="mPlan" data-id="${p.id}">Editar</button></div>`)}</div>
       <p class="tiny muted">Preço novo vale para quem assinar depois; assinaturas já criadas mantêm o valor.</p></div>
-    <p class="tiny muted">Cada médico cria a conta em ${location.host}/#/criar-conta e ganha 14 dias de teste. Aqui você ativa, suspende, prorroga e redefine a senha do médico.</p>`;
+    <p class="tiny muted">Cada médico cria a conta em ${location.host}/#/criar-conta e fica aguardando aprovação aqui no painel master. Ao aprovar, o médico já pode entrar e os 14 dias de teste começam. Aqui você também ativa, suspende, prorroga e redefine a senha do médico.</p>`;
 }, { need: 'master' });
 act('mAsaasDiag', async () => { const r = await db.fn('cobranca', { action: 'diagnostico' }); modal('Asaas', String(html`<p>Chave funcionando (${r.env === 'production' ? 'produção' : 'sandbox de testes'}).</p>${r.conta ? html`<p>Conta: <b>${r.conta}</b></p>` : ''}`)); });
 act('mAsaasHook', async () => { const r = await db.fn('cobranca', { action: 'webhook_setup' }); modal('Webhook configurado', String(html`<p>O Asaas vai avisar os pagamentos em:</p><p><code>${r.url}</code></p><p class="small muted">Ambiente: ${r.env === 'production' ? 'produção' : 'sandbox de testes'}.</p>`)); });
@@ -1870,16 +1918,45 @@ act('mPlan', async el => {
     <div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>`));
 });
 onForm('mPlanSave', async d => { const price = Number(String(d.price).replace(',', '.')); if (!(price > 0)) throw new Error('Preço inválido.'); await db.update('billing_plans', { id: d.id }, { name: d.name.trim(), price, note: d.note.trim() || null, active: !!d.active }); closeModal(); toast('Plano salvo.', 'ok'); router(); });
+async function setClinicApproval(c, status, extra = {}) {
+  const was = clinicApproval(c);
+  const patch = { ...extra, master_notes: withApprovalMark(extra.master_notes ?? approvalNotes(c), status) };
+  if (status === 'aprovado' && patch.plan_status === undefined) {
+    const paid = patch.paid_until ?? c.paid_until;
+    patch.plan_status = paid && paid >= ymd(new Date()) ? 'ativo' : 'teste';
+  }
+  if (status === 'aprovado' && patch.plan_status === 'teste' && (was !== 'aprovado' || (patch.trial_until && new Date(patch.trial_until) <= new Date()))) patch.trial_until = new Date(Date.now() + 14 * 86400000).toISOString();
+  if (status === 'recusado') patch.plan_status = 'suspenso';
+  await db.update('clinics', { id: c.id }, patch);
+  if (status === 'aprovado') {
+    await db.req(`/rest/v1/consult_types?clinic_id=eq.${c.id}`, { method: 'PATCH', body: { active: true } }).catch(() => { });
+    const av = await db.list('availability', { eq: { clinic_id: c.id } }).catch(() => []);
+    if (!av.length) { const rows = []; for (let d = 1; d <= 5; d++) rows.push({ clinic_id: c.id, weekday: d, start_time: '08:00', end_time: '12:00' }, { clinic_id: c.id, weekday: d, start_time: '14:00', end_time: '18:00' }); await db.insert('availability', rows).catch(() => { }); }
+  } else {
+    await db.req(`/rest/v1/consult_types?clinic_id=eq.${c.id}`, { method: 'PATCH', body: { active: false } }).catch(() => { });
+  }
+}
+act('mApprove', async el => {
+  const c = await db.one('clinics', { eq: { id: el.dataset.id } });
+  if (!await confirmBox(`Aprovar o cadastro de ${c.doctor_name} (${c.name})? O médico poderá entrar normalmente e os 14 dias de teste começam agora.`, 'Aprovar')) return;
+  await setClinicApproval(c, 'aprovado'); toast('Cadastro aprovado. O médico já pode entrar.', 'ok'); router();
+});
+act('mReject', async el => {
+  const c = await db.one('clinics', { eq: { id: el.dataset.id } });
+  if (!await confirmBox(`Recusar o cadastro de ${c.doctor_name} (${c.name})? O médico não conseguirá entrar e a página fica fora do ar. Você pode aprovar depois, se mudar de ideia.`, 'Recusar', true)) return;
+  await setClinicApproval(c, 'recusado'); toast('Cadastro recusado/desativado.', 'ok'); router();
+});
 act('mEdit', async el => {
   const c = await db.one('clinics', { eq: { id: el.dataset.id } });
   modal('Gerenciar · ' + c.name, String(html`<form data-form="mSave" class="stack"><input type="hidden" name="id" value="${c.id}">
+    <label class="fl">Aprovação do cadastro<select class="in" name="approval">${[['pendente', 'Aguardando aprovação'], ['aprovado', 'Aprovado'], ['recusado', 'Recusado/desativado']].map(([v, l]) => html`<option value="${v}" ${clinicApproval(c) === v ? 'selected' : ''}>${l}</option>`)}</select></label>
     <label class="fl">Situação<select class="in" name="plan_status">${['teste', 'ativo', 'suspenso'].map(s => html`<option ${c.plan_status === s ? 'selected' : ''}>${s}</option>`)}</select></label>
     <div class="grid g2"><label class="fl">Teste até<input class="in" type="date" name="trial_until" value="${c.trial_until ? ymd(c.trial_until) : ''}"></label><label class="fl">Pago até<input class="in" type="date" name="paid_until" value="${c.paid_until || ''}"></label></div>
-    <label class="fl">Anotações internas<textarea class="in" name="master_notes" rows="2">${c.master_notes || ''}</textarea></label>
+    <label class="fl">Anotações internas<textarea class="in" name="master_notes" rows="2">${approvalNotes(c)}</textarea></label>
     <div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>
     <hr><button class="btn block" data-act="mPw" data-id="${c.id}">${icon('lock')} Redefinir senha do médico</button>`));
 });
-onForm('mSave', async d => { await db.update('clinics', { id: d.id }, { plan_status: d.plan_status, trial_until: d.trial_until ? new Date(d.trial_until + 'T23:59:00').toISOString() : null, paid_until: d.paid_until || null, master_notes: d.master_notes || null }); closeModal(); toast('Consultório atualizado.', 'ok'); router(); });
+onForm('mSave', async d => { const c = await db.one('clinics', { eq: { id: d.id } }); await setClinicApproval(c, d.approval, { plan_status: d.plan_status, trial_until: d.trial_until ? new Date(d.trial_until + 'T23:59:00').toISOString() : null, paid_until: d.paid_until || null, master_notes: d.master_notes || null }); closeModal(); toast('Consultório atualizado.', 'ok'); router(); });
 act('mPw', async el => { const pw = await askText('Nova senha do médico', 'Nova senha (mín. 8)', { value: 'Mc' + Math.random().toString(36).slice(2, 8) + '!', ok: 'Definir' }); if (!pw) return; await db.fn('conta', { action: 'definir_senha', clinic_id: el.dataset.id, password: pw }); modal('Senha definida', `<p>Nova senha: <code>${esc(pw)}</code></p><p class="small muted">Envie ao médico por um canal seguro.</p>`); });
 
 /* ---------- Google: Agenda e Gmail do consultório ---------- */
