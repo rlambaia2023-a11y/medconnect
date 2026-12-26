@@ -153,16 +153,83 @@ function approvalMessage(status) {
 function approvalBlocked(c) { const s = clinicApproval(c); return s === 'aprovado' ? null : s; }
 /* aprovacao:fim */
 
+/* ---------- auditoria de acesso e uso (só o master lê; ver #/auditoria) ----------
+   Registra no banco (função auditoria_registrar, migração 014) quem entrou,
+   quem tentou e não conseguiu e o uso da equipe. Só metadado: nunca senha,
+   token nem dado de paciente. Falha ao registrar nunca quebra a tela: sem a
+   migração aplicada no Supabase, o registro simplesmente não acontece. */
+/* auditoria:inicio */
+function dispositivoResumido(ua) {
+  const u = String(ua || '');
+  if (!u) return null;
+  const tipo = /iPhone|Android.*Mobile|Mobile/i.test(u) ? 'celular' : /iPad|Tablet/i.test(u) ? 'tablet' : 'computador';
+  const nav = /Edg\//.test(u) ? 'Edge' : /OPR\/|Opera/.test(u) ? 'Opera' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'navegador';
+  const so = /iPhone|iPad|iOS/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh|Mac OS/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : '';
+  return [tipo, nav, so].filter(Boolean).join(' · ');
+}
+/* só chaves conhecidas e valor simples: senha/token/telefone não têm como ir */
+function detalheAuditoriaLimpo(d) {
+  const out = {};
+  for (const k of ['motivo', 'origem', 'tela', 'canal', 'clinic_id', 'consulta_id', 'status', 'acao']) {
+    const v = d?.[k];
+    if (typeof v === 'string') out[k] = v.slice(0, 160);
+    else if (typeof v === 'number' || typeof v === 'boolean') out[k] = v;
+  }
+  return out;
+}
+/* telas principais da equipe que viram evento de uso (paciente não gera) */
+function telaAuditoria(path) {
+  const t = { '/painel': 'inicio', '/agenda': 'agenda', '/pacientes': 'pacientes', '/financeiro': 'financeiro',
+    '/avaliacoes': 'avaliacoes', '/meu-consultorio': 'marca_e_pagina', '/servicos': 'consultas_e_valores',
+    '/horarios': 'horarios', '/pagamentos': 'regras_de_pagamento', '/google': 'google', '/plano': 'meu_plano',
+    '/master': 'painel_master' }[path];
+  return t || null;
+}
+/* auditoria:fim */
+const AUD_ULTIMO = {};
+function sessaoAuditoria() {
+  try {
+    let v = sessionStorage.getItem('co_aud_sess');
+    if (!v) { v = uid(); sessionStorage.setItem('co_aud_sess', v); }
+    return v;
+  } catch { return null; }
+}
+function registrarAuditoria(tipo, detalhe = {}, email = null) {
+  try {
+    /* tela/agenda repetida em poucos minutos vira um evento só */
+    if (tipo === 'tela_visitada' || tipo === 'agenda_aberta') {
+      const k = tipo + ':' + (detalhe.tela || '');
+      if (Date.now() - (AUD_ULTIMO[k] || 0) < 5 * 60000) return Promise.resolve();
+      AUD_ULTIMO[k] = Date.now();
+    }
+    return db.rpc('auditoria_registrar', {
+      p_tipo: tipo, p_detalhe: detalheAuditoriaLimpo(detalhe),
+      p_dispositivo: dispositivoResumido(navigator.userAgent),
+      p_sessao: sessaoAuditoria(), p_email: email,
+    }).catch(() => { });
+  } catch { return Promise.resolve(); }
+}
+
 /* ---------- login ---------- */
 const S = { user: null, clinic: null, member: null, master: false, patients: [], ready: false };
 const Auth = {
   save(d) { AUTH.set({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); },
   async login(email, password) {
-    const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
+    let d;
+    try {
+      d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
+    } catch (e) {
+      registrarAuditoria('login_falha', { motivo: e.net ? 'sem_conexao' : 'credenciais', origem: 'entrar' }, email.trim().toLowerCase());
+      throw e;
+    }
     Auth.save(d); await loadSession(true);
     const blocked = !S.master && S.member ? approvalBlocked(S.clinic) : null;
-    if (blocked && !S.patients.length) { clearSession(); throw new Error(approvalMessage(blocked)); }
-    if (blocked) { S.member = null; S.clinic = null; throw new Error(approvalMessage(blocked) + ' Você continua podendo usar sua área de paciente.'); }
+    if (blocked) {
+      registrarAuditoria('login_falha', { motivo: blocked === 'recusado' ? 'cadastro_recusado' : 'aguardando_aprovacao', origem: 'entrar' });
+      if (!S.patients.length) { clearSession(); throw new Error(approvalMessage(blocked)); }
+      S.member = null; S.clinic = null; throw new Error(approvalMessage(blocked) + ' Você continua podendo usar sua área de paciente.');
+    }
+    registrarAuditoria('login_sucesso', { origem: 'entrar' });
   },
   /* uma renovação por vez: várias chamadas em paralelo esperam a mesma (o refresh_token é de uso único) */
   _ref: null,
@@ -179,7 +246,7 @@ const Auth = {
     })();
     return Auth._ref;
   },
-  async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } AUTH.del(); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
+  async logout() { try { await Promise.race([registrarAuditoria('logout', { origem: 'sair' }), new Promise(r => setTimeout(r, 700))]); } catch { } try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } AUTH.del(); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
 };
 async function loadSession(force) {
   if (S.ready && !force) return;
@@ -248,6 +315,11 @@ async function router() {
   if (r.opts.need === 'staff' && !isStaff()) { go(S.user ? homeOf() : '#/entrar'); return; }
   if (r.opts.need === 'master' && !S.master) { go(S.user ? homeOf() : '#/entrar'); return; }
   if (r.opts.need === 'user' && !S.user) { go('#/entrar?volta=' + encodeURIComponent(location.hash)); return; }
+  if (S.user && (isStaff() || S.master)) {
+    const tela = telaAuditoria(path);
+    if (tela === 'agenda') registrarAuditoria('agenda_aberta', { tela });
+    else if (tela) registrarAuditoria('tela_visitada', { tela });
+  }
   AFTER.length = 0; closeModal(true); window.__leave?.();
   const app = document.getElementById('app');
   if (!app.innerHTML) app.innerHTML = '<div class="loading"><span class="spin"></span></div>';
@@ -288,7 +360,11 @@ document.addEventListener('submit', async e => {
 act('reload', () => router());
 act('back', () => history.back());
 act('logout', () => Auth.logout());
-act('copy', async el => { await navigator.clipboard.writeText(el.dataset.text); toast('Copiado!', 'ok'); });
+act('copy', async el => { await navigator.clipboard.writeText(el.dataset.text); toast('Copiado!', 'ok'); if (isStaff() && String(el.dataset.text).includes('/#/m/')) registrarAuditoria('link_compartilhado', { canal: 'copiar' }); });
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href*="wa.me/?text="]');
+  if (a && isStaff() && /%2F%23%2Fm%2F/i.test(a.getAttribute('href') || '')) registrarAuditoria('link_compartilhado', { canal: 'whatsapp' });
+});
 act('menu', () => document.body.classList.toggle('menu-open'));
 window.addEventListener('hashchange', () => { document.body.classList.remove('menu-open'); router(); });
 

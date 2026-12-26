@@ -41,7 +41,9 @@ onForm('saveColors', async d => { await db.update('clinics', { id: S.clinic.id }
 onForm('saveClinic', async d => {
   const slug = d.slug.trim().toLowerCase();
   if (slug !== S.clinic.slug) { const ex = await db.rpc('public_clinic', { p_slug: slug }); if (ex) throw new Error('Esse endereço já está em uso. Escolha outro.'); if (!await confirmBox('Mudar o endereço do link? O link antigo deixa de funcionar.', 'Mudar')) return; }
+  const slugMudou = slug !== S.clinic.slug;
   await db.update('clinics', { id: S.clinic.id }, { name: d.name.trim(), doctor_name: d.doctor_name.trim(), council: d.council || null, specialty: d.specialty || null, bio: d.bio || null, whatsapp: onlyDigits(d.whatsapp) || null, instagram: d.instagram || null, email: d.email || null, slug });
+  if (slugMudou) registrarAuditoria('link_gerado', { canal: 'endereco_alterado' });
   await refreshClinic(); toast('Página atualizada.', 'ok'); router();
 });
 
@@ -170,7 +172,7 @@ route('/master', async (_, q) => {
   const billOf = id => bills.find(b => b.clinic_id === id);
   const n = id => counts.filter(a => a.clinic_id === id).length, done = id => counts.filter(a => a.clinic_id === id && a.status === 'finalizada').length;
   const f = q.get('f') || 'todos', shown = clinics.filter(c => f === 'todos' || (f === 'fora' ? !clinicOpen(c) : (f === 'pendente' || f === 'recusado') ? clinicApproval(c) === f : c.plan_status === f));
-  return html`<div class="pagehead"><h1>Painel master · ConsultaOn</h1></div>
+  return html`<div class="pagehead"><h1>Painel master · ConsultaOn</h1><a class="btn" href="#/auditoria">${icon('shield')} Auditoria e Uso</a></div>
     <div class="grid g4" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"><div class="card kpi"><div class="l">Consultórios</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Aguardando aprovação</div><div class="v">${clinics.filter(c => clinicApproval(c) === 'pendente').length}</div></div><div class="card kpi"><div class="l">Ativos (pagantes)</div><div class="v">${clinics.filter(c => c.plan_status === 'ativo').length}</div></div><div class="card kpi"><div class="l">Em teste</div><div class="v">${clinics.filter(c => c.plan_status === 'teste' && clinicOpen(c)).length}</div></div><div class="card kpi"><div class="l">Fora do ar</div><div class="v">${clinics.filter(c => !clinicOpen(c)).length}</div></div></div>
     <div class="card"><div class="seg">${[['todos', 'Todos'], ['pendente', 'Pendentes'], ['recusado', 'Recusados'], ['ativo', 'Ativos'], ['teste', 'Em teste'], ['suspenso', 'Suspensos'], ['fora', 'Fora do ar']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
       ${shown.length ? html`<div class="list">${shown.map(c => { const ap = clinicApproval(c); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${billOf(c.id)?.status === 'ativa' ? ' · assinatura ' + (billOf(c.id).plan_id || '') + (billOf(c.id).next_due ? ', próx. ' + fDate(billOf(c.id).next_due) : '') : billOf(c.id)?.status === 'cancelada' ? ' · assinatura cancelada' : ''}${approvalNotes(c) ? ' · ' + approvalNotes(c) : ''}</span></span>

@@ -20,7 +20,7 @@ function shell(body, nav) {
   const key = String(nav).replace(/^\//, '').split('/')[0];
   const side = staff ? html`<nav class="side">
       ${NAV_STAFF.map(n => n[0] === '-' ? html`<div class="label">${n[1]}</div>` : html`<a href="#/${n[0]}" class="${key === n[0] ? 'on' : ''}">${icon(n[1])}<span>${n[2]}</span></a>`)}
-      ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Painel master</span></a>` : ''}
+      ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Painel master</span></a><a href="#/auditoria" class="${key === 'auditoria' ? 'on' : ''}">${icon('shield')}<span>Auditoria e Uso</span></a>` : ''}
       <div class="sep"></div>
       <a href="#/m/${S.clinic.slug}" target="_blank">${icon('ext')}<span>Ver minha página</span></a>
       <a href="#" data-act="logout">${icon('logout')}<span>Sair</span></a>
@@ -32,7 +32,7 @@ function shell(body, nav) {
       ${staff ? html`<button class="iconbtn only-m" data-act="menu" aria-label="Menu">${icon('menu')}</button>` : ''}
       ${brandBlock()}<span class="sp"></span>${S.user ? html`<button class="netpill" id="netpill" data-act="netInfo" hidden></button>` : ''}
       ${staff ? html`<button class="iconbtn" data-act="bell" aria-label="Avisos">${icon('bell')}<span class="dot hidden" id="bellDot"></span></button>` : ''}
-      ${S.master && !staff ? html`<a class="btn ghost sm" href="#/master">Master</a>` : ''}
+      ${S.master && !staff ? html`<a class="btn ghost sm" href="#/master">Master</a><a class="btn ghost sm" href="#/auditoria">Auditoria e Uso</a>` : ''}
       ${S.user && !staff ? html`<button class="btn ghost sm" data-act="logout">${icon('logout')} Sair</button>` : ''}
       ${!S.user ? html`<a class="btn ghost sm" href="#/entrar">Entrar</a>` : ''}
     </header>

@@ -407,16 +407,83 @@ function approvalMessage(status) {
 function approvalBlocked(c) { const s = clinicApproval(c); return s === 'aprovado' ? null : s; }
 /* aprovacao:fim */
 
+/* ---------- auditoria de acesso e uso (só o master lê; ver #/auditoria) ----------
+   Registra no banco (função auditoria_registrar, migração 014) quem entrou,
+   quem tentou e não conseguiu e o uso da equipe. Só metadado: nunca senha,
+   token nem dado de paciente. Falha ao registrar nunca quebra a tela: sem a
+   migração aplicada no Supabase, o registro simplesmente não acontece. */
+/* auditoria:inicio */
+function dispositivoResumido(ua) {
+  const u = String(ua || '');
+  if (!u) return null;
+  const tipo = /iPhone|Android.*Mobile|Mobile/i.test(u) ? 'celular' : /iPad|Tablet/i.test(u) ? 'tablet' : 'computador';
+  const nav = /Edg\//.test(u) ? 'Edge' : /OPR\/|Opera/.test(u) ? 'Opera' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'navegador';
+  const so = /iPhone|iPad|iOS/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh|Mac OS/.test(u) ? 'macOS' : /Linux/.test(u) ? 'Linux' : '';
+  return [tipo, nav, so].filter(Boolean).join(' · ');
+}
+/* só chaves conhecidas e valor simples: senha/token/telefone não têm como ir */
+function detalheAuditoriaLimpo(d) {
+  const out = {};
+  for (const k of ['motivo', 'origem', 'tela', 'canal', 'clinic_id', 'consulta_id', 'status', 'acao']) {
+    const v = d?.[k];
+    if (typeof v === 'string') out[k] = v.slice(0, 160);
+    else if (typeof v === 'number' || typeof v === 'boolean') out[k] = v;
+  }
+  return out;
+}
+/* telas principais da equipe que viram evento de uso (paciente não gera) */
+function telaAuditoria(path) {
+  const t = { '/painel': 'inicio', '/agenda': 'agenda', '/pacientes': 'pacientes', '/financeiro': 'financeiro',
+    '/avaliacoes': 'avaliacoes', '/meu-consultorio': 'marca_e_pagina', '/servicos': 'consultas_e_valores',
+    '/horarios': 'horarios', '/pagamentos': 'regras_de_pagamento', '/google': 'google', '/plano': 'meu_plano',
+    '/master': 'painel_master' }[path];
+  return t || null;
+}
+/* auditoria:fim */
+const AUD_ULTIMO = {};
+function sessaoAuditoria() {
+  try {
+    let v = sessionStorage.getItem('co_aud_sess');
+    if (!v) { v = uid(); sessionStorage.setItem('co_aud_sess', v); }
+    return v;
+  } catch { return null; }
+}
+function registrarAuditoria(tipo, detalhe = {}, email = null) {
+  try {
+    /* tela/agenda repetida em poucos minutos vira um evento só */
+    if (tipo === 'tela_visitada' || tipo === 'agenda_aberta') {
+      const k = tipo + ':' + (detalhe.tela || '');
+      if (Date.now() - (AUD_ULTIMO[k] || 0) < 5 * 60000) return Promise.resolve();
+      AUD_ULTIMO[k] = Date.now();
+    }
+    return db.rpc('auditoria_registrar', {
+      p_tipo: tipo, p_detalhe: detalheAuditoriaLimpo(detalhe),
+      p_dispositivo: dispositivoResumido(navigator.userAgent),
+      p_sessao: sessaoAuditoria(), p_email: email,
+    }).catch(() => { });
+  } catch { return Promise.resolve(); }
+}
+
 /* ---------- login ---------- */
 const S = { user: null, clinic: null, member: null, master: false, patients: [], ready: false };
 const Auth = {
   save(d) { AUTH.set({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000 }); },
   async login(email, password) {
-    const d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
+    let d;
+    try {
+      d = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email.trim().toLowerCase(), password } });
+    } catch (e) {
+      registrarAuditoria('login_falha', { motivo: e.net ? 'sem_conexao' : 'credenciais', origem: 'entrar' }, email.trim().toLowerCase());
+      throw e;
+    }
     Auth.save(d); await loadSession(true);
     const blocked = !S.master && S.member ? approvalBlocked(S.clinic) : null;
-    if (blocked && !S.patients.length) { clearSession(); throw new Error(approvalMessage(blocked)); }
-    if (blocked) { S.member = null; S.clinic = null; throw new Error(approvalMessage(blocked) + ' Você continua podendo usar sua área de paciente.'); }
+    if (blocked) {
+      registrarAuditoria('login_falha', { motivo: blocked === 'recusado' ? 'cadastro_recusado' : 'aguardando_aprovacao', origem: 'entrar' });
+      if (!S.patients.length) { clearSession(); throw new Error(approvalMessage(blocked)); }
+      S.member = null; S.clinic = null; throw new Error(approvalMessage(blocked) + ' Você continua podendo usar sua área de paciente.');
+    }
+    registrarAuditoria('login_sucesso', { origem: 'entrar' });
   },
   /* uma renovação por vez: várias chamadas em paralelo esperam a mesma (o refresh_token é de uso único) */
   _ref: null,
@@ -433,7 +500,7 @@ const Auth = {
     })();
     return Auth._ref;
   },
-  async logout() { try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } AUTH.del(); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
+  async logout() { try { await Promise.race([registrarAuditoria('logout', { origem: 'sair' }), new Promise(r => setTimeout(r, 700))]); } catch { } try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } AUTH.del(); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
 };
 async function loadSession(force) {
   if (S.ready && !force) return;
@@ -502,6 +569,11 @@ async function router() {
   if (r.opts.need === 'staff' && !isStaff()) { go(S.user ? homeOf() : '#/entrar'); return; }
   if (r.opts.need === 'master' && !S.master) { go(S.user ? homeOf() : '#/entrar'); return; }
   if (r.opts.need === 'user' && !S.user) { go('#/entrar?volta=' + encodeURIComponent(location.hash)); return; }
+  if (S.user && (isStaff() || S.master)) {
+    const tela = telaAuditoria(path);
+    if (tela === 'agenda') registrarAuditoria('agenda_aberta', { tela });
+    else if (tela) registrarAuditoria('tela_visitada', { tela });
+  }
   AFTER.length = 0; closeModal(true); window.__leave?.();
   const app = document.getElementById('app');
   if (!app.innerHTML) app.innerHTML = '<div class="loading"><span class="spin"></span></div>';
@@ -542,7 +614,11 @@ document.addEventListener('submit', async e => {
 act('reload', () => router());
 act('back', () => history.back());
 act('logout', () => Auth.logout());
-act('copy', async el => { await navigator.clipboard.writeText(el.dataset.text); toast('Copiado!', 'ok'); });
+act('copy', async el => { await navigator.clipboard.writeText(el.dataset.text); toast('Copiado!', 'ok'); if (isStaff() && String(el.dataset.text).includes('/#/m/')) registrarAuditoria('link_compartilhado', { canal: 'copiar' }); });
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href*="wa.me/?text="]');
+  if (a && isStaff() && /%2F%23%2Fm%2F/i.test(a.getAttribute('href') || '')) registrarAuditoria('link_compartilhado', { canal: 'whatsapp' });
+});
 act('menu', () => document.body.classList.toggle('menu-open'));
 window.addEventListener('hashchange', () => { document.body.classList.remove('menu-open'); router(); });
 
@@ -1001,7 +1077,7 @@ function shell(body, nav) {
   const key = String(nav).replace(/^\//, '').split('/')[0];
   const side = staff ? html`<nav class="side">
       ${NAV_STAFF.map(n => n[0] === '-' ? html`<div class="label">${n[1]}</div>` : html`<a href="#/${n[0]}" class="${key === n[0] ? 'on' : ''}">${icon(n[1])}<span>${n[2]}</span></a>`)}
-      ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Painel master</span></a>` : ''}
+      ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Painel master</span></a><a href="#/auditoria" class="${key === 'auditoria' ? 'on' : ''}">${icon('shield')}<span>Auditoria e Uso</span></a>` : ''}
       <div class="sep"></div>
       <a href="#/m/${S.clinic.slug}" target="_blank">${icon('ext')}<span>Ver minha página</span></a>
       <a href="#" data-act="logout">${icon('logout')}<span>Sair</span></a>
@@ -1013,7 +1089,7 @@ function shell(body, nav) {
       ${staff ? html`<button class="iconbtn only-m" data-act="menu" aria-label="Menu">${icon('menu')}</button>` : ''}
       ${brandBlock()}<span class="sp"></span>${S.user ? html`<button class="netpill" id="netpill" data-act="netInfo" hidden></button>` : ''}
       ${staff ? html`<button class="iconbtn" data-act="bell" aria-label="Avisos">${icon('bell')}<span class="dot hidden" id="bellDot"></span></button>` : ''}
-      ${S.master && !staff ? html`<a class="btn ghost sm" href="#/master">Master</a>` : ''}
+      ${S.master && !staff ? html`<a class="btn ghost sm" href="#/master">Master</a><a class="btn ghost sm" href="#/auditoria">Auditoria e Uso</a>` : ''}
       ${S.user && !staff ? html`<button class="btn ghost sm" data-act="logout">${icon('logout')} Sair</button>` : ''}
       ${!S.user ? html`<a class="btn ghost sm" href="#/entrar">Entrar</a>` : ''}
     </header>
@@ -1784,7 +1860,9 @@ onForm('saveColors', async d => { await db.update('clinics', { id: S.clinic.id }
 onForm('saveClinic', async d => {
   const slug = d.slug.trim().toLowerCase();
   if (slug !== S.clinic.slug) { const ex = await db.rpc('public_clinic', { p_slug: slug }); if (ex) throw new Error('Esse endereço já está em uso. Escolha outro.'); if (!await confirmBox('Mudar o endereço do link? O link antigo deixa de funcionar.', 'Mudar')) return; }
+  const slugMudou = slug !== S.clinic.slug;
   await db.update('clinics', { id: S.clinic.id }, { name: d.name.trim(), doctor_name: d.doctor_name.trim(), council: d.council || null, specialty: d.specialty || null, bio: d.bio || null, whatsapp: onlyDigits(d.whatsapp) || null, instagram: d.instagram || null, email: d.email || null, slug });
+  if (slugMudou) registrarAuditoria('link_gerado', { canal: 'endereco_alterado' });
   await refreshClinic(); toast('Página atualizada.', 'ok'); router();
 });
 
@@ -1913,7 +1991,7 @@ route('/master', async (_, q) => {
   const billOf = id => bills.find(b => b.clinic_id === id);
   const n = id => counts.filter(a => a.clinic_id === id).length, done = id => counts.filter(a => a.clinic_id === id && a.status === 'finalizada').length;
   const f = q.get('f') || 'todos', shown = clinics.filter(c => f === 'todos' || (f === 'fora' ? !clinicOpen(c) : (f === 'pendente' || f === 'recusado') ? clinicApproval(c) === f : c.plan_status === f));
-  return html`<div class="pagehead"><h1>Painel master · ConsultaOn</h1></div>
+  return html`<div class="pagehead"><h1>Painel master · ConsultaOn</h1><a class="btn" href="#/auditoria">${icon('shield')} Auditoria e Uso</a></div>
     <div class="grid g4" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"><div class="card kpi"><div class="l">Consultórios</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Aguardando aprovação</div><div class="v">${clinics.filter(c => clinicApproval(c) === 'pendente').length}</div></div><div class="card kpi"><div class="l">Ativos (pagantes)</div><div class="v">${clinics.filter(c => c.plan_status === 'ativo').length}</div></div><div class="card kpi"><div class="l">Em teste</div><div class="v">${clinics.filter(c => c.plan_status === 'teste' && clinicOpen(c)).length}</div></div><div class="card kpi"><div class="l">Fora do ar</div><div class="v">${clinics.filter(c => !clinicOpen(c)).length}</div></div></div>
     <div class="card"><div class="seg">${[['todos', 'Todos'], ['pendente', 'Pendentes'], ['recusado', 'Recusados'], ['ativo', 'Ativos'], ['teste', 'Em teste'], ['suspenso', 'Suspensos'], ['fora', 'Fora do ar']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
       ${shown.length ? html`<div class="list">${shown.map(c => { const ap = clinicApproval(c); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.name}</span><span class="tiny muted">${c.doctor_name} · ${c.council || ''} · ${c.email || ''} · ${fPhone(c.whatsapp)}</span><span class="tiny muted">criado ${fDate(c.created_at)} · ${n(c.id)} consultas (${done(c.id)} finalizadas)${c.plan_status === 'teste' ? ' · teste até ' + fDate(c.trial_until) : ''}${c.paid_until ? ' · pago até ' + fDate(c.paid_until) : ''}${billOf(c.id)?.status === 'ativa' ? ' · assinatura ' + (billOf(c.id).plan_id || '') + (billOf(c.id).next_due ? ', próx. ' + fDate(billOf(c.id).next_due) : '') : billOf(c.id)?.status === 'cancelada' ? ' · assinatura cancelada' : ''}${approvalNotes(c) ? ' · ' + approvalNotes(c) : ''}</span></span>
@@ -2021,6 +2099,88 @@ act('gTest', async () => {
   router();
 });
 act('gOff', async () => { if (!await confirmBox('Desconectar a conta Google? As consultas deixam de ir para a agenda e os e-mails param.', 'Desconectar', true)) return; await db.fn('google', { action: 'disconnect', clinic_id: S.clinic.id }); toast('Conta Google desconectada.', 'ok'); router(); });
+
+/* ===== ConsultaOn · Auditoria e Uso (só o master) =====
+   Quem entrou, quem tentou e não conseguiu, cadastros e uso dos médicos.
+   Os dados vêm da função auditoria_resumo no banco (migração 014), que só
+   responde para o master. Sem a migração aplicada, a tela avisa e mostra o
+   erro real, sem fingir que está registrando. */
+const AUD_TIPO = {
+  login_sucesso: 'Entrou', login_falha: 'Falha ao entrar', logout: 'Saiu',
+  cadastro_criado: 'Cadastro recebido', cadastro_aprovado: 'Cadastro aprovado',
+  cadastro_recusado: 'Cadastro recusado', agenda_aberta: 'Agenda aberta',
+  tela_visitada: 'Tela visitada', consulta_marcada: 'Consulta marcada',
+  consulta_cancelada: 'Consulta cancelada', link_compartilhado: 'Link compartilhado',
+  link_gerado: 'Link gerado',
+};
+const AUD_MOTIVO = {
+  credenciais: 'e-mail ou senha incorretos', aguardando_aprovacao: 'aguardando aprovação',
+  cadastro_recusado: 'cadastro recusado/desativado', sem_conexao: 'sem conexão',
+};
+const audLista = (itens, linha, vazio) => itens?.length
+  ? html`<div class="list">${itens.map(linha)}</div>`
+  : html`<p class="muted small">${vazio}</p>`;
+
+route('/auditoria', async (_, q) => {
+  const dias = [1, 7, 30].includes(+q.get('d')) ? +q.get('d') : 1;
+  const seg = html`<div class="seg">${[[1, 'Hoje'], [7, '7 dias'], [30, '30 dias']].map(([d, l]) => html`<a class="${dias === d ? 'on' : ''}" href="#/auditoria?d=${d}">${l}</a>`)}</div>`;
+  let r;
+  try {
+    r = await db.rpc('auditoria_resumo', { p_dias: dias });
+  } catch (e) {
+    return html`<div class="pagehead"><h1>Auditoria e Uso</h1><a class="btn" href="#/master">Painel master</a></div>
+      <div class="card"><h2>Registro ainda não ligado no banco</h2>
+        <p>Para começar a registrar acessos e uso, falta aplicar a migração
+        <code>supabase/migrations/014_auditoria_uso.sql</code> no Supabase do ConsultaOn
+        (projeto medconecta → SQL Editor → colar o arquivo inteiro → Run).
+        Ela é aditiva e pode ser rodada de novo sem efeito colateral.</p>
+        <p class="small muted">Enquanto isso, o sistema funciona normalmente e nenhum evento é gravado.
+        Erro devolvido pelo banco: <code>${e.message}</code></p></div>`;
+  }
+  const t = r.totais || {};
+  const kpi = (l, v) => html`<div class="card kpi"><div class="l">${l}</div><div class="v">${v ?? 0}</div></div>`;
+  return html`<div class="pagehead"><h1>Auditoria e Uso</h1><a class="btn" href="#/master">Painel master</a></div>
+    ${seg}
+    ${(r.avisos || []).length ? html`<div class="banner bad">Parte do resumo não carregou: ${r.avisos.map(a => `${a.bloco} (${a.erro})`).join(' · ')}</div>` : ''}
+    <div class="grid g4" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+      ${kpi('Médicos ativos', t.ativos)}${kpi('Entradas', t.logins)}${kpi('Falhas ao entrar', t.falhas)}
+      ${kpi('Consultas marcadas', t.marcadas)}${kpi('Consultas canceladas', t.canceladas)}
+      ${kpi('Links compartilhados/gerados', t.links)}${kpi('Cadastros novos', t.cadastros)}
+      ${kpi('Cadastros aprovados', t.aprovados)}${kpi('Agenda aberta', t.agenda)}
+    </div>
+    <div class="grid g2 collapse">
+      <div class="card"><h2>Médicos mais ativos</h2>
+        ${audLista(r.mais_ativos, m => html`<div class="li"><span class="grow"><span class="t">${m.email}</span><span class="tiny muted">${m.papel} · ${m.logins} entrada(s) · último uso ${fDT(m.ultimo)}</span></span><span class="pill">${m.eventos} eventos</span></div>`, 'Nenhum uso de médico no período.')}</div>
+      <div class="card"><h2>Entradas recentes</h2>
+        ${audLista(r.logins_recentes, m => html`<div class="li"><span class="grow"><span class="t">${m.email || '(paciente)'}</span><span class="tiny muted">${m.papel || ''}${m.dispositivo ? ' · ' + m.dispositivo : ''}</span></span><span class="tiny muted">${fDT(m.criado_em)}</span></div>`, 'Ninguém entrou no período.')}</div>
+    </div>
+    <div class="grid g2 collapse">
+      <div class="card"><h2>Falhas ao entrar</h2>
+        ${audLista(r.falhas_por_email, m => html`<div class="li"><span class="grow"><span class="t">${m.email}</span><span class="tiny muted">última ${fDT(m.ultima)}</span></span><span class="pill ${m.falhas >= 5 ? 'bad' : 'warn'}">${m.falhas} falha(s)</span></div>`, 'Nenhuma falha no período.')}
+        ${r.falhas_recentes?.length ? html`<h3 class="sub">Últimas tentativas</h3>${audLista(r.falhas_recentes.slice(0, 10), m => html`<div class="li"><span class="grow"><span class="t">${m.email || '—'}</span><span class="tiny muted">${AUD_MOTIVO[m.motivo] || m.motivo || ''}${m.dispositivo ? ' · ' + m.dispositivo : ''}</span></span><span class="tiny muted">${fDT(m.criado_em)}</span></div>`, '')}` : ''}</div>
+      <div class="card"><h2>Consultas por consultório</h2>
+        ${audLista(r.consultas_por_consultorio, m => html`<div class="li"><span class="grow"><span class="t">${m.consultorio}</span><span class="tiny muted">${m.medico || ''}</span></span><span class="pill ok">${m.marcadas} marcada(s)</span><span class="pill ${m.canceladas ? 'warn' : ''}">${m.canceladas} cancelada(s)</span></div>`, 'Nenhuma consulta marcada ou cancelada no período.')}</div>
+    </div>
+    <div class="grid g2 collapse">
+      <div class="card"><h2>Cadastros recentes</h2>
+        ${audLista(r.cadastros_recentes, m => html`<div class="li"><span class="grow"><span class="t">${AUD_TIPO[m.tipo] || m.tipo} · ${m.consultorio || m.cadastro || m.quem || ''}</span><span class="tiny muted">${m.medico ? m.medico + ' · ' : ''}${m.tipo === 'cadastro_criado' ? (m.quem || '') : 'por ' + (m.quem || '—')}</span></span><span class="tiny muted">${fDT(m.criado_em)}</span></div>`, 'Nenhum cadastro no período.')}</div>
+      <div class="card"><h2>Aprovados que nunca entraram</h2>
+        ${audLista(r.nunca_entraram, m => html`<div class="li"><span class="grow"><span class="t">${m.consultorio}</span><span class="tiny muted">${m.medico || ''} · ${m.email || ''} · criado em ${fDate(m.criado_em)}</span></span></div>`, 'Todo consultório aprovado já entrou ao menos uma vez.')}</div>
+    </div>
+    <div class="card"><h2>Uso por tipo de evento</h2>
+      ${audLista(r.por_tipo, m => html`<div class="li"><span class="grow"><span class="t">${AUD_TIPO[m.tipo] || m.tipo}</span></span><span class="pill">${m.total}</span></div>`, 'Nenhum evento no período.')}</div>
+    <div class="card"><h2>Guardado por quanto tempo</h2>
+      <p class="small muted">Os eventos ficam guardados por cerca de 180 dias, só com metadado
+      (quem, o quê, quando): sem senha, sem token e sem nome, telefone ou qualquer dado de paciente.
+      A limpeza dos eventos antigos é manual, por este botão.</p>
+      <button class="btn" data-act="audLimpar">Limpar eventos com mais de 180 dias</button></div>`;
+}, { need: 'master' });
+act('audLimpar', async () => {
+  if (!await confirmBox('Apagar os eventos de auditoria com mais de 180 dias? Os recentes continuam.', 'Limpar')) return;
+  const n = await db.rpc('auditoria_limpar_antigos', {});
+  toast(Number(n) ? `${n} evento(s) antigo(s) removido(s).` : 'Nenhum evento com mais de 180 dias.', 'ok');
+  router();
+});
 
 /* ===== ConsultaOn · sala de vídeo (WebRTC ponto a ponto, sinalização pelo próprio servidor) ===== */
 let ROOM = null;
