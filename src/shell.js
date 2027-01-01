@@ -38,7 +38,7 @@ function shell(body, nav) {
     </header>
     ${staff && S.clinic && !clinicOpen(S.clinic) ? html`<div class="banner bad">Sua página de agendamento está fora do ar. Fale com o suporte do PsiCuidar.</div>` : ''}
     <div class="shell ${staff ? '' : 'noside'}">${side}<main>${body}</main></div>
-    <footer class="foot">PsiCuidar · Cuidado psicológico, perto de você. · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a> · Ideia e Criação: HarrisonCosta@2027</footer>`;
+    <footer class="foot">PsiCuidar · Cuidado psicológico, perto de você. · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a><br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO</footer>`;
 }
 const clinicOpen = c => c.approval === 'aprovado' && c.plan_status === 'ativo';
 

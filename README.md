@@ -15,4 +15,4 @@ Consultório de psicologia online para vários psicólogos. Sistema separado do 
 ## Desenvolver
 `python3 scripts/build.py` gera `dist/`. Teste completo em `tests/` (Postgres local, com as regras de acesso valendo).
 
-Ideia e Criação: HarrisonCosta@2027
+Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO

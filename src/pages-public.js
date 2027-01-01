@@ -27,7 +27,7 @@ route('/', async () => {
       <ul><li>${icon('lock')}<span><b>Prontuário e anotações restritas separados</b>, como orienta a Resolução CFP nº 1/2009.</span></li>
       <li>${icon('note')}<span><b>Diário de humor</b> que o paciente escreve entre as sessões e você acompanha em gráfico.</span></li>
       <li>${icon('shield')}<span><b>Contrato online</b> no formato da Resolução CFP nº 9/2024, com data e versão do aceite.</span></li></ul></section>
-    <footer class="foot">PsiCuidar · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a> · Ideia e Criação: HarrisonCosta@2027<br>Em crise ou risco? Ligue 188 (CVV, 24 h, grátis) ou 192 (SAMU).</footer>
+    <footer class="foot">PsiCuidar · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a><br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO<br>Em crise ou risco? Ligue 188 (CVV, 24 h, grátis) ou 192 (SAMU).</footer>
   </div>`;
 }, { shell: false });
 
@@ -102,7 +102,7 @@ function pubFrame(c, body) {
     <header class="pub-top"><a class="logo" href="#/m/${c.slug}">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark">${initials(c.doctor_name)}</span>`}<span class="cname">${c.name}</span></a><span class="sp"></span>
       ${S.user ? html`<a class="btn ghost sm" href="#/minha-area">Minha área</a><button class="btn ghost sm" data-act="logout">Sair</button>` : html`<a class="btn ghost sm" href="#/m/${c.slug}/entrar">Entrar</a><a class="btn primary sm" href="#/m/${c.slug}/cadastro">Cadastrar</a>`}</header>
     <main class="pub-main">${body}</main>
-    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} PsiCuidar</a></footer>
+    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} PsiCuidar</a><br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO</footer>
   </div>`;
 }
 function slotDays(from) { return [...Array(7)].map((_, i) => addDays(from, i)); }
