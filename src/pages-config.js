@@ -99,15 +99,25 @@ route('/pagamentos', async () => {
       <label class="chk"><input type="checkbox" name="auto_cancel" ${c.auto_cancel ? 'checked' : ''}> Cancelar automaticamente quando o paciente não anexar os comprovantes até o prazo</label>
       <div class="termo"><b>Como o paciente vê:</b><ul>${payRules(c, 300).map(r => html`<li>${r.replace(/R\$\s?300,00/g, 'valor da sessão')}</li>`)}</ul>${c.pay_mode === 'nenhum' ? html`<p>Sem cobrança antecipada: a sessão já nasce confirmada.</p>` : ''}</div>
       <div class="formerr hidden"></div><button class="btn primary">Salvar regras</button></form></div>
-    <div class="card"><h2>Sala de vídeo reserva (opcional)</h2><p class="small muted">A sessão acontece na sala de vídeo do sistema. Se quiser, cadastre um link fixo seu (Google Meet, Zoom) como plano B: ele aparece na sala para você e o paciente.</p>
-      <form data-form="saveExt" class="row"><input class="in grow" name="external_room_url" type="url" value="${c.external_room_url || ''}" placeholder="https://meet.google.com/abc-defg-hij"><button class="btn">Salvar</button></form></div>`;
+    <div class="card"><h2>${icon('video')} Onde a sessão acontece</h2>
+      <form data-form="saveExt" class="stack">
+        <label class="fl">Sala usada nas sessões<select class="in" name="video_mode"><option value="sistema" ${c.video_mode !== 'meet' ? 'selected' : ''}>Sala de vídeo do sistema</option><option value="meet" ${c.video_mode === 'meet' ? 'selected' : ''}>Google Meet, com link fixo</option></select></label>
+        <label class="fl">Link fixo do Google Meet<input class="in" name="external_room_url" type="url" value="${c.external_room_url || ''}" placeholder="https://meet.google.com/abc-defg-hij"></label>
+        <p class="small muted">Com a sala do sistema, o link fica como reserva, para quando a conexão falhar. Pode ser também de outro serviço, como o Zoom.</p>
+        <div class="termo"><b>Antes de usar o Meet</b><ul><li>Crie o link na conta Google de quem vai atender: é essa conta que autoriza a entrada.</li><li>O link é o mesmo para todos os pacientes. Só deixe entrar quem é daquele horário, para ninguém cair na sessão de outra pessoa.</li><li>Não grave a sessão nem ligue a transcrição.</li><li>Ajuste o item “Sigilo e tecnologia” do <a href="#/contrato">contrato</a>, que fala da sala do sistema.</li></ul></div>
+        <div class="formerr hidden"></div>
+        <div class="row"><button class="btn primary">Salvar sala</button><a class="btn" target="_blank" rel="noopener" href="https://meet.google.com/landing">Criar link no Meet</a>${c.external_room_url ? html`<a class="btn" target="_blank" rel="noopener" href="${c.external_room_url}">Testar o link salvo</a>` : ''}</div></form></div>`;
 }, { need: 'staff' });
 onForm('savePay', async d => {
   if (d.pay_mode !== 'nenhum' && !d.pix_key.trim() && !d.pay_instructions.trim()) throw new Error('Informe a chave PIX ou as instruções de pagamento.');
   await db.update('clinics', { id: S.clinic.id }, { pay_mode: d.pay_mode, pix_key: d.pix_key.trim() || null, pix_holder: d.pix_holder.trim() || null, pay_instructions: d.pay_instructions.trim() || null, first_due_hours: +d.first_due_hours, second_due_min: +d.second_due_min, auto_cancel_min: +d.auto_cancel_min, auto_cancel: !!d.auto_cancel });
   await refreshClinic(); toast('Regras salvas. Valem para os próximos agendamentos.', 'ok'); router();
 });
-onForm('saveExt', async d => { const u = d.external_room_url.trim(); if (u && !/^https:\/\//.test(u)) throw new Error('O link precisa começar com https://'); await db.update('clinics', { id: S.clinic.id }, { external_room_url: u || null }); await refreshClinic(); toast('Salvo.', 'ok'); });
+onForm('saveExt', async d => { let u = d.external_room_url.trim();
+  if (/^(https?:\/\/)?meet\.google\.com\//i.test(u)) { const m = u.toLowerCase().match(/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?=$|[/?#])/); if (!m) throw new Error('O link do Meet está incompleto. Ele termina com letras assim: abc-defg-hij.'); u = 'https://meet.google.com/' + m[1]; }
+  if (u && !/^https:\/\//.test(u)) throw new Error('O link precisa começar com https://');
+  if (d.video_mode === 'meet' && !/^https:\/\/meet\.google\.com\//.test(u)) throw new Error('Para atender pelo Meet, cole o link fixo do Google Meet.');
+  await db.update('clinics', { id: S.clinic.id }, { video_mode: d.video_mode, external_room_url: u || null }); await refreshClinic(); toast(d.video_mode === 'meet' ? 'Salvo. As sessões agora são pelo Google Meet.' : 'Salvo.', 'ok'); router(); });
 
 /* ---------- contrato terapêutico ---------- */
 route('/contrato', async () => {

@@ -2,6 +2,30 @@
 let ROOM = null;
 window.__leave = () => { if (!ROOM) return; try { ROOM.stop(); } catch { } ROOM = null; };
 
+const roomPanel = (a, p, note) => html`<aside class="rpanel" id="rPanel"><h3>${pname(p)}</h3><div class="tiny muted">${a.type_name || ''} · ${fTime(a.starts_at)}${p?.birth_date ? ' · ' + Math.floor((Date.now() - parseYmd(p.birth_date)) / 31557600000) + ' anos' : ''}</div>${a.reason ? html`<p class="small"><b>O que trouxe:</b> ${a.reason}</p>` : ''}
+        <details class="small urg"><summary>${icon('heart')} Contatos para urgência</summary><p>${p?.emergency_name || 'Contato não informado'}${p?.emergency_phone ? html` · <a href="tel:${p.emergency_phone}">${fPhone(p.emergency_phone)}</a>` : ''}</p><p>Cidade: ${p?.session_city || 'não informada'}</p><p>SAMU 192 · CVV 188 · Polícia 190</p></details>
+        <div class="fl">Link da sala para o paciente<div class="row">${roomLinkButtons(a, p)}</div></div>
+        <label class="fl">Evolução da sessão (salva sozinho)<textarea class="in notes" id="apNote" data-id="${a.id}" rows="12">${note?.text || ''}</textarea></label><div class="tiny muted" id="noteSt"></div>
+        <button class="btn sm block" data-act="docSend" data-pid="${a.patient_id}" data-aid="${a.id}">${icon('up')} Enviar documento ao paciente</button>
+        <button class="btn danger block" data-act="rFinish" data-id="${a.id}">${icon('check')} Finalizar sessão</button></aside>`;
+// sessão pelo Google Meet: o vídeo abre no Meet; aqui ficam o botão de entrar e, para quem atende, o painel com evolução e encerramento
+const meetRoom = (a, staff, c, p, note) => html`<div class="room" id="room" data-id="${a.id}">
+    <header class="room-top">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark sm">${initials(c.doctor_name)}</span>`}<div class="grow"><b>${staff ? p?.name : c.doctor_name}</b><div class="tiny">Sessão pelo Google Meet · ${fTime(a.starts_at)}</div></div><a class="btn sm" href="${staff ? '#/consulta/' + a.id : '#/minha-area'}">Voltar</a></header>
+    <div class="room-body meet"><div class="stage"><div class="waiting"><div class="pulse">${icon('video')}</div>
+      <p>${staff ? 'O vídeo abre no Google Meet. Deixe esta página aberta para escrever a evolução e finalizar a sessão.' : `Sua sessão com ${c.doctor_name} é pelo Google Meet. Toque no botão e aguarde: sua entrada é autorizada na hora.`}</p>
+      <a class="btn primary lg" id="meetGo" target="_blank" rel="noopener noreferrer" href="${c.external_room_url}">${icon('video')} Entrar no Google Meet</a>
+      <p class="tiny">${staff ? 'Entre com a conta Google dona do link. Antes de autorizar alguém, confira se é o paciente deste horário.' : 'Use o seu nome ao entrar, para ser reconhecido. Quando a sessão terminar, volte a esta página.'}</p></div></div>
+      ${staff ? roomPanel(a, p, note) : ''}</div></div>`;
+// o paciente fica nesta página enquanto fala no Meet: quando a sessão é finalizada, ela se atualiza sozinha
+function meetWatch(id) {
+  clearInterval(window.__meetT);
+  window.__meetT = setInterval(async () => {
+    if (document.getElementById('room')?.dataset.id !== id) return clearInterval(window.__meetT);
+    const a = await db.one('appointments', { eq: { id } }).catch(() => null);
+    if (a && ['finalizada', 'cancelado', 'faltou'].includes(a.status)) { clearInterval(window.__meetT); router(); }
+  }, 10000);
+}
+
 route('/sala/:id', async ({ id }) => {
   if (!navigator.onLine || Sync.offline) return html`<div class="room-msg"><h2>Sem internet</h2><p class="muted">A videochamada precisa de conexão. Assim que a internet voltar, toque em “Tentar de novo”. O resto do sistema continua funcionando e salvando neste aparelho.</p><button class="btn primary" data-act="reload">Tentar de novo</button><a class="btn" href="${isStaff() ? '#/painel' : '#/minha-area'}">Voltar</a></div>`;
   const a = await db.one('appointments', { eq: { id } });
@@ -15,6 +39,7 @@ route('/sala/:id', async ({ id }) => {
   if (['cancelado', 'faltou'].includes(a.status)) return html`<div class="room-msg"><h2>Esta sessão foi ${a.status === 'faltou' ? 'encerrada por falta' : 'cancelada'}.</h2><a class="btn" href="${backTo}">Voltar</a></div>`;
   if (a.status === 'finalizada') return html`<div class="room-msg"><h2>Sessão finalizada</h2><p class="muted">Obrigado!</p>${staff ? '' : html`<button class="btn primary" data-act="pFeedback" data-id="${a.id}">${icon('star')} Avaliar atendimento</button>`}<a class="btn" href="${backTo}">Voltar</a></div>`;
   if (!staff && a.status === 'aguardando_pagamento') return html`<div class="room-msg"><h2>Pagamento ainda não confirmado</h2><p class="muted">Anexe o comprovante na sua área. Assim que o consultório confirmar, a sala libera.</p><a class="btn primary" href="#/minha-area">Ir para minha área</a></div>`;
+  if (c.video_mode === 'meet' && c.external_room_url) { if (!staff) after(() => meetWatch(a.id)); return meetRoom(a, staff, c, p, note); }
   after(() => roomLobby(a, staff, c));
   return html`<div class="room" id="room" data-id="${a.id}">
     <header class="room-top">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark sm">${initials(c.doctor_name)}</span>`}<div class="grow"><b>${staff ? p?.name : c.doctor_name}</b><div class="tiny" id="rState">Preparando câmera e microfone…</div></div><span class="tiny" id="rTimer"></span>
@@ -27,12 +52,7 @@ route('/sala/:id', async ({ id }) => {
         <video id="vLocal" autoplay playsinline muted></video>
         <div class="lobby" id="rLobby"><div class="card"><h2>${staff ? 'Pronto para atender?' : 'Pronto para entrar?'}</h2><p class="small muted">Confira se a câmera e o microfone estão funcionando. Use fone de ouvido se puder.</p><button class="btn primary lg block" data-act="rJoin">${icon('video')} Entrar na sala agora</button><p class="tiny muted" id="rLobbyErr"></p></div></div>
       </div>
-      ${staff ? html`<aside class="rpanel" id="rPanel"><h3>${pname(p)}</h3><div class="tiny muted">${a.type_name || ''} · ${fTime(a.starts_at)}${p?.birth_date ? ' · ' + Math.floor((Date.now() - parseYmd(p.birth_date)) / 31557600000) + ' anos' : ''}</div>${a.reason ? html`<p class="small"><b>O que trouxe:</b> ${a.reason}</p>` : ''}
-        <details class="small urg"><summary>${icon('heart')} Contatos para urgência</summary><p>${p?.emergency_name || 'Contato não informado'}${p?.emergency_phone ? html` · <a href="tel:${p.emergency_phone}">${fPhone(p.emergency_phone)}</a>` : ''}</p><p>Cidade: ${p?.session_city || 'não informada'}</p><p>SAMU 192 · CVV 188 · Polícia 190</p></details>
-        <div class="fl">Link da sala para o paciente<div class="row">${roomLinkButtons(a, p)}</div></div>
-        <label class="fl">Evolução da sessão (salva sozinho)<textarea class="in notes" id="apNote" data-id="${a.id}" rows="12">${note?.text || ''}</textarea></label><div class="tiny muted" id="noteSt"></div>
-        <button class="btn sm block" data-act="docSend" data-pid="${a.patient_id}" data-aid="${a.id}">${icon('up')} Enviar documento ao paciente</button>
-        <button class="btn danger block" data-act="rFinish">${icon('check')} Finalizar sessão</button></aside>` : ''}
+      ${staff ? roomPanel(a, p, note) : ''}
       <aside class="rchat hidden" id="rChatBox"><div class="msgs" id="rMsgs"></div><form class="row" id="rChatForm"><input class="in grow" id="rChatIn" placeholder="Mensagem" autocomplete="off"><button class="btn sm primary">${icon('send')}</button></form></aside>
     </div>
     <div class="controls">
@@ -60,10 +80,11 @@ act('rScreen', () => ROOM?.screen());
 act('rPanel', () => document.getElementById('rPanel')?.classList.toggle('closed'));
 act('rChat', () => { document.getElementById('rChatBox').classList.toggle('hidden'); document.getElementById('chatDot').classList.add('hidden'); });
 act('rLeave', async () => { if (ROOM?.test) { if (await confirmBox('Sair da sala de teste?', 'Sair')) go(isStaff() ? '#/testar-sala' : '#/'); return; } if (ROOM?.staff) { if (await confirmBox('Sair da sala? A sessão continua “em andamento” até você finalizar.', 'Sair')) go('#/consulta/' + ROOM.a.id); } else if (await confirmBox('Sair da sessão?', 'Sair')) go('#/minha-area'); });
-act('rFinish', async () => {
+act('rFinish', async el => {
   if (!await confirmBox('Finalizar a sessão? O paciente recebe a pesquisa de atendimento.', 'Finalizar')) return;
-  await db.update('appointments', { id: ROOM.a.id }, { status: 'finalizada', finished_at: new Date().toISOString() });
-  ROOM.send({ t: 'end' }); const id = ROOM.a.id; setTimeout(() => go('#/consulta/' + id), 300); toast('Sessão finalizada.', 'ok');
+  const id = ROOM?.a.id || el.dataset.id;
+  await db.update('appointments', { id }, { status: 'finalizada', finished_at: new Date().toISOString() });
+  ROOM?.send({ t: 'end' }); setTimeout(() => go('#/consulta/' + id), 300); toast('Sessão finalizada.', 'ok');
 });
 
 class Room {
