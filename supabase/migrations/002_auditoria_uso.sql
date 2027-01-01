@@ -401,3 +401,5 @@ revoke all on function public._auditoria_ip_hash() from public, anon, authentica
 revoke all on function public._auditoria_detalhe_limpo(jsonb) from public, anon, authenticated;
 revoke all on function public._auditoria_ator(uuid) from public, anon, authenticated;
 revoke all on function public._auditoria_gravar(text, uuid, text, text, jsonb, text, text) from public, anon, authenticated;
+
+revoke all on function public._auditoria_appt_insert(), public._auditoria_appt_update(), public._auditoria_clinic_insert(), public._auditoria_clinic_update() from public, anon, authenticated;
