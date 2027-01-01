@@ -8,6 +8,17 @@ const fail = (m: string, s = 400) => out({ error: m }, s);
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const slugify = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^(dra?|dr)\.?\s+/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "consultorio";
 
+const isAdminEmail = async (e: string) => !!(await admin.from("platform_admins").select("email").eq("email", e.toLowerCase()).maybeSingle()).data;
+// o consultório só define senha ou convida contas que são apenas pacientes dele: nunca o master, um médico/equipe ou paciente de outro consultório
+async function onlyPatientOf(userId: string, clinicId: string) {
+  const { data: u } = await admin.auth.admin.getUserById(userId);
+  if (!u?.user || await isAdminEmail(u.user.email || "")) return false;
+  const { data: ms, error: e1 } = await admin.from("clinic_members").select("user_id").eq("user_id", userId).limit(1);
+  if (e1 || ms?.length) return false;
+  const { data: ps, error } = await admin.from("patients").select("clinic_id").eq("user_id", userId);
+  return !error && (ps || []).every((x: any) => x.clinic_id === clinicId);
+}
+
 async function createUser(email: string, password: string, name: string) {
   if (!emailOk(email)) throw new Error("E-mail inválido.");
   if (!password || password.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres.");
@@ -130,6 +141,7 @@ Deno.serve(async (req) => {
         if (!p?.user_id) return fail("Este paciente ainda não tem conta de acesso.");
         const staff = (await admin.from("clinic_members").select("user_id").eq("clinic_id", p.clinic_id).eq("user_id", me.user.id).maybeSingle()).data;
         if (!isMaster && !(staff && await clinicIsApproved(p.clinic_id))) return fail("Sem permissão.", 403);
+        if (!isMaster && !await onlyPatientOf(p.user_id, p.clinic_id)) return fail("Esta pessoa usa a mesma conta em outro lugar. Por segurança, só ela pode trocar a própria senha.", 403);
         target = p.user_id;
       } else if (b.clinic_id && isMaster) {
         const { data: c } = await admin.from("clinics").select("owner_id").eq("id", b.clinic_id).maybeSingle();
@@ -177,12 +189,20 @@ Deno.serve(async (req) => {
       if (!me) return fail("Sem permissão.", 403);
       if (p.validated_at) return fail("Este paciente já validou o cadastro.");
       if (!p.email || !emailOk(p.email)) return fail("Cadastre um e-mail válido na ficha do paciente antes.");
+      const { data: clinic } = await admin.from("clinics").select("*").eq("id", p.clinic_id).single();
       let userId = p.user_id;
       if (!userId) {
-        userId = (await admin.rpc("user_id_by_email", { p_email: p.email })).data || (await createUser(p.email, randPw(), p.name)).id;
+        const found = (await admin.rpc("user_id_by_email", { p_email: p.email })).data;
+        if (found) {
+          // já tem conta: liga a ficha e a pessoa entra com a senha dela; nada de link que troque senha
+          const { error } = await admin.from("patients").update({ user_id: found, validated_at: new Date().toISOString() }).eq("id", p.id);
+          if (error) return fail("Esse e-mail já é de outro paciente deste consultório.");
+          return out({ ok: true, linked: true, link: `${SITE}/#/m/${clinic.slug}/entrar`, email_sent: false });
+        }
+        userId = (await createUser(p.email, randPw(), p.name)).id;
         await admin.from("patients").update({ user_id: userId }).eq("id", p.id);
       }
-      const { data: clinic } = await admin.from("clinics").select("*").eq("id", p.clinic_id).single();
+      if (!await onlyPatientOf(userId, p.clinic_id)) return fail("Esta pessoa já usa a conta em outro lugar. Peça para entrar com o e-mail e a senha dela.", 403);
       return out({ ok: true, ...(await makeInvite(clinic, p, userId, me.id)) });
     }
     if (b.action === "ver_convite" || b.action === "ativar") {
@@ -200,6 +220,7 @@ Deno.serve(async (req) => {
       const pw = String(b.password || "");
       if (pw.length < 8) return fail("A senha precisa ter pelo menos 8 caracteres.");
       if (!b.lgpd) return fail("É preciso aceitar o uso dos dados (LGPD).");
+      if (!await onlyPatientOf(inv.user_id, inv.clinic_id)) return fail("Esta conta já está em uso. Entre com seu e-mail e senha.");
       const { error } = await admin.auth.admin.updateUserById(inv.user_id, { password: pw, email_confirm: true });
       if (error) throw new Error(error.message);
       const now = new Date().toISOString();
