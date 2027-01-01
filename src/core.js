@@ -29,7 +29,18 @@ const IC = {
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', note: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', ext: 'M14 3h7v7M21 3l-9 9M19 14v7H3V5h7',
 };
 const icon = (n, cls = '') => raw(`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n] || IC.file}"/></svg>`);
-const LOGO_MARK = () => raw(`<img class="mk" src="/icon.svg" alt="">`);
+/* identidade do sistema: vem do banco (o servidor já entrega na página) e é editada em Administração */
+const SYS_PADRAO = { system_name: 'PsiCuidar', slogan: 'Cuidado psicológico, perto de você.', hero_title: 'Atendimento psicológico online, com sigilo e cuidado.', hero_text: 'Agenda, sessões por vídeo, prontuário e documentos num só lugar. Para quem atende e para quem é atendido.', color_primary: '#2F3F8F', color_accent: '#7B68B5', logo_path: null, icon_path: null, contact_email: 'mh.cuidarsaude@gmail.com', support_whatsapp: null, footer_creation: 'Criação e desenvolvimento: Mh.cuidarsaude@gmail.com', footer_idea: 'Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO', footer_text: '', show_slogan: true, show_creation: true, show_idea: true, show_contact: false };
+const SYS = { ...SYS_PADRAO, ...(CFG.brand || {}) };
+const sysIcon = (s = SYS) => s.icon_path ? db.publicUrl(s.icon_path) : '/icon.svg';
+const LOGO_MARK = () => html`<img class="mk" src="${sysIcon()}" alt="">`;
+const sysLogo = (cls = 'brandlogo', s = SYS) => s.logo_path ? html`<img class="${cls}" src="${db.publicUrl(s.logo_path)}" alt="${s.system_name}">`
+  : s.system_name === 'PsiCuidar' && !s.icon_path ? html`<img class="${cls}" src="/logo.svg" alt="PsiCuidar">`
+  : html`<span class="wordlogo ${cls === 'authlogo' ? 'big' : ''}"><img src="${sysIcon(s)}" alt=""><b>${s.system_name}</b></span>`;
+/* créditos e contato do rodapé, iguais em todas as páginas */
+const sysCredits = (s = SYS) => { const l = [s.show_creation && s.footer_creation, s.show_idea && s.footer_idea].filter(Boolean).join(' · ');
+  return html`${l ? html`<br>${l}` : ''}${s.footer_text ? html`<br>${s.footer_text}` : ''}${s.show_contact ? html`<br>Contato: <a href="mailto:${s.contact_email}">${s.contact_email}</a>${s.support_whatsapp ? html` · <a href="https://wa.me/${s.support_whatsapp.length > 11 ? '' : '55'}${s.support_whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ''}` : ''}`; };
+const sysFooter = (s = SYS) => html`${s.system_name}${s.show_slogan && s.slogan ? ' · ' + s.slogan : ''} · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a>${sysCredits(s)}`;
 
 /* ---------- formatação ---------- */
 const BRL = n => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -133,7 +144,7 @@ const db = {
    consultório não aprovado não lê nem grava dado nenhum. */
 const clinicApproval = c => c ? (c.approval || 'pendente') : 'aprovado';
 function approvalMessage(status) {
-  if (status === 'recusado') return 'Seu cadastro no PsiCuidar não foi aprovado. Se você acha que houve engano, fale com o suporte.';
+  if (status === 'recusado') return 'Seu cadastro no ' + SYS.system_name + ' não foi aprovado. Se você acha que houve engano, fale com o suporte.';
   return 'Seu cadastro está em análise. Conferimos o seu CRP e, assim que for aprovado, você entra normalmente com seu e-mail e senha.';
 }
 function approvalBlocked(c) { const s = clinicApproval(c); return s === 'aprovado' ? null : s; }
@@ -272,9 +283,9 @@ const isPatient = () => !!S.user && !S.member;
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
 function applyBrand(c) {
   const r = document.documentElement.style;
-  const p = c?.color_primary || '#2F3F8F', a = c?.color_accent || '#7B68B5';
+  const p = c?.color_primary || SYS.color_primary, a = c?.color_accent || SYS.color_accent;
   r.setProperty('--brand', p); r.setProperty('--brand-600', shade(p, -0.18)); r.setProperty('--brand-50', shade(p, 0.92)); r.setProperty('--brand-100', shade(p, 0.82));
-  r.setProperty('--accent', a); r.setProperty('--accent-50', shade(a, 0.9));
+  r.setProperty('--navy', shade(p, -0.32)); r.setProperty('--accent', a); r.setProperty('--accent-50', shade(a, 0.9));
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', p);
 }
 
@@ -419,7 +430,7 @@ const pname = p => p ? (p.social_name || p.name) : 'Paciente';
 const ageOf = b => b ? Math.floor((Date.now() - parseYmd(b)) / 31557600000) : null;
 const isMinor = b => { if (!b) return false; const d = parseYmd(b); d.setFullYear(d.getFullYear() + 18); return d > new Date(); };
 const contractOf = c => String(c.contract ?? c.contract_text ?? '').replaceAll('{{psicologo}}', c.doctor_name || '').replaceAll('{{crp}}', c.council || '');
-const helpCard = () => html`<div class="card help"><div class="row"><span class="fi2">${icon('heart')}</span><div class="grow"><b>Precisa de ajuda agora?</b><div class="small">O PsiCuidar não é um serviço de emergência. Se estiver em sofrimento intenso ou em risco, fale com alguém agora:</div></div></div>
+const helpCard = () => html`<div class="card help"><div class="row"><span class="fi2">${icon('heart')}</span><div class="grow"><b>Precisa de ajuda agora?</b><div class="small">Este site não é um serviço de emergência. Se estiver em sofrimento intenso ou em risco, fale com alguém agora:</div></div></div>
   <div class="row"><a class="btn sm primary" href="tel:188">${icon('phone')} CVV 188</a><a class="btn sm" href="tel:192">${icon('phone')} SAMU 192</a></div><div class="tiny muted">O CVV atende 24 horas, todos os dias, de graça e com sigilo. Também tem chat em <a href="https://cvv.org.br" target="_blank" rel="noopener">cvv.org.br</a>.</div></div>`;
 /* campos extras do cadastro do paciente: urgência, cidade e responsável legal */
 const extraFields = (p = {}) => html`<label class="fl span2">Nome social (opcional)<input class="in" name="social_name" value="${p.social_name || ''}"></label>

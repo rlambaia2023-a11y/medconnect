@@ -230,11 +230,11 @@ onForm('patNewSave', async d => {
 function inviteResult(p, r) {
   const first = p.name.split(' ')[0];
   const msg = r.linked
-    ? `Olá, ${first}! O consultório ${S.clinic.name} adicionou você aos pacientes. Entre com o e-mail e a senha que você já usa no PsiCuidar: ${r.link}`
+    ? `Olá, ${first}! O consultório ${S.clinic.name} adicionou você aos pacientes. Entre com o e-mail e a senha que você já usa no ${SYS.system_name}: ${r.link}`
     : `Olá, ${first}! Aqui é do consultório ${S.clinic.name}. Fizemos o seu cadastro para atendimento online. Para validar e criar sua senha, acesse: ${r.link}\n(O link vale por 7 dias.)`;
-  const mail = `mailto:${p.email}?subject=${encodeURIComponent(S.clinic.name + ': valide seu cadastro no PsiCuidar')}&body=${encodeURIComponent(msg)}`;
+  const mail = `mailto:${p.email}?subject=${encodeURIComponent(S.clinic.name + ': valide seu cadastro no ' + SYS.system_name)}&body=${encodeURIComponent(msg)}`;
   modal(r.linked ? 'Paciente ligado à conta' : 'Link de validação pronto', String(html`
-    <p><b>${p.name}</b> ${r.linked ? 'já tinha conta no PsiCuidar e foi ligado ao seu consultório.' : 'foi cadastrado. Falta ele validar pelo link.'}</p>
+    <p><b>${p.name}</b> ${r.linked ? 'já tinha conta aqui e foi ligado ao seu consultório.' : 'foi cadastrado. Falta ele validar pelo link.'}</p>
     <div class="list">
       <div class="li"><span class="fi2">${icon('send')}</span><span class="grow"><span class="t">E-mail</span><span class="tiny ${r.email_sent ? 'ok-t' : 'warn-t'}">${r.email_sent ? 'enviado automaticamente para ' + p.email : 'envio automático ainda não configurado'}</span></span>${r.email_sent ? icon('check') : html`<a class="btn sm" href="${mail}">Enviar pelo meu e-mail</a>`}</div>
       <div class="li"><span class="fi2">${icon('wa')}</span><span class="grow"><span class="t">WhatsApp</span><span class="tiny muted">${fPhone(p.phone)}</span></span><a class="btn sm accent" target="_blank" rel="noopener" href="${waLink(p.phone, msg)}">Enviar pelo WhatsApp</a></div>

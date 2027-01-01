@@ -6,11 +6,11 @@ route('/', async () => {
   if (S.user) { go(homeOf()); return ''; }
   applyBrand(null);
   return html`<div class="landing">
-    <header class="lp-top"><a class="logo" href="#/"><img class="brandlogo" src="/logo.svg" alt="PsiCuidar"></a><span class="sp"></span><a class="btn ghost sm hide-xs" href="#/entrar?paciente=1">Sou paciente</a><a class="btn sm" href="#/entrar">Entrar</a></header>
+    <header class="lp-top"><a class="logo" href="#/">${sysLogo()}</a><span class="sp"></span><a class="btn ghost sm hide-xs" href="#/entrar?paciente=1">Sou paciente</a><a class="btn sm" href="#/entrar">Entrar</a></header>
     <section class="hero">
       <div class="hero-t">
-        <h1>Atendimento psicológico online, com sigilo e cuidado.</h1>
-        <p>Agenda, sessões por vídeo, prontuário e documentos num só lugar. Para quem atende e para quem é atendido.</p>
+        <h1>${SYS.hero_title}</h1>
+        <p>${SYS.hero_text}</p>
         <div class="row"><a class="btn primary lg" href="#/criar-conta">Criar meu consultório</a><a class="btn lg" href="#/entrar?paciente=1">Sou paciente</a></div>
         <p class="tiny muted">O cadastro é liberado depois da conferência do CRP.</p>
       </div>
@@ -23,11 +23,11 @@ route('/', async () => {
       <div><h2>Durante</h2><p>A sala de vídeo abre no próprio navegador, com sala de espera e sem gravação. O vídeo vai criptografado de um aparelho ao outro, e você anota a evolução ao lado.</p></div>
       <div><h2>Depois</h2><p>A evolução fica no prontuário. Declaração, relatório, laudo e encaminhamento saem em PDF com a estrutura que o CFP pede.</p></div>
     </section>
-    <section class="sigilo"><div><h2>Quem lê o prontuário</h2><p>Só você. Nem a administração do PsiCuidar consegue abrir suas anotações, documentos ou dados dos pacientes: a regra está no banco de dados.</p></div>
+    <section class="sigilo"><div><h2>Quem lê o prontuário</h2><p>Só você. Nem a administração do sistema consegue abrir suas anotações, documentos ou dados dos pacientes: a regra está no banco de dados.</p></div>
       <ul><li>${icon('lock')}<span><b>Prontuário e anotações restritas separados</b>, como orienta a Resolução CFP nº 1/2009.</span></li>
       <li>${icon('note')}<span><b>Diário de humor</b> que o paciente escreve entre as sessões e você acompanha em gráfico.</span></li>
       <li>${icon('shield')}<span><b>Contrato online</b> no formato da Resolução CFP nº 9/2024, com data e versão do aceite.</span></li></ul></section>
-    <footer class="foot">PsiCuidar · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a><br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO<br>Em crise ou risco? Ligue 188 (CVV, 24 h, grátis) ou 192 (SAMU).</footer>
+    <footer class="foot">${sysFooter()}<br>Em crise ou risco? Ligue 188 (CVV, 24 h, grátis) ou 192 (SAMU).</footer>
   </div>`;
 }, { shell: false });
 
@@ -38,7 +38,7 @@ route('/entrar', async (_, q) => {
   if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
   const aviso = q.get('cadastro') === 'pendente' ? 'Cadastro recebido! ' + approvalMessage('pendente') : q.get('aviso') ? approvalMessage(q.get('aviso')) : '';
   return html`<div class="authbox card">
-    <div class="center">${raw('<img src="/logo.svg" alt="PsiCuidar" class="authlogo">')}</div>
+    <div class="center">${sysLogo('authlogo')}</div>
     <h1>Entrar</h1>${aviso ? html`<div class="termo warnbox" role="alert">${aviso}</div>` : ''}${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
@@ -47,7 +47,7 @@ route('/entrar', async (_, q) => {
       <div class="formerr hidden"></div>
       <button class="btn primary block">Entrar</button>
     </form>
-    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Psicólogo(a): fale com o suporte do PsiCuidar.</p>
+    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Psicólogo(a): fale com o suporte${SYS.support_whatsapp || SYS.contact_email ? html`: <a href="mailto:${SYS.contact_email}">${SYS.contact_email}</a>` : ''}.</p>
     <hr>
     <h2>Sou paciente novo</h2>
     <p class="small muted">O cadastro é feito pela página do seu(sua) psicólogo(a). Cole aqui o link que ele enviou (ou só o final dele):</p>
@@ -62,7 +62,7 @@ onForm('login', async d => { await Auth.login(d.email, d.password); toast('Bem-v
 route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
-    <div class="center">${raw('<img src="/logo.svg" alt="PsiCuidar" class="authlogo">')}</div>
+    <div class="center">${sysLogo('authlogo')}</div>
     <h1>Crie seu consultório online</h1><p class="muted small">O administrador confere e registra o seu CRP antes de liberar o acesso. Se já quiser informar o número, ajuda a agilizar.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required autocomplete="name"></label>
@@ -73,7 +73,7 @@ route('/criar-conta', async () => {
       <label class="fl">E-mail de acesso<input class="in" name="email" type="email" required autocomplete="email"></label>
       <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
       <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a> (LGPD) do PsiCuidar.</label>
+      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a> (LGPD) do ${SYS.system_name}.</label>
       <div class="formerr hidden span2"></div>
       <button class="btn primary block span2">Enviar cadastro</button>
     </form>
@@ -102,14 +102,14 @@ function pubFrame(c, body) {
     <header class="pub-top"><a class="logo" href="#/m/${c.slug}">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark">${initials(c.doctor_name)}</span>`}<span class="cname">${c.name}</span></a><span class="sp"></span>
       ${S.user ? html`<a class="btn ghost sm" href="#/minha-area">Minha área</a><button class="btn ghost sm" data-act="logout">Sair</button>` : html`<a class="btn ghost sm" href="#/m/${c.slug}/entrar">Entrar</a><a class="btn primary sm" href="#/m/${c.slug}/cadastro">Cadastrar</a>`}</header>
     <main class="pub-main">${body}</main>
-    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} PsiCuidar</a><br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO</footer>
+    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} ${SYS.system_name}</a>${sysCredits()}</footer>
   </div>`;
 }
 function slotDays(from) { return [...Array(7)].map((_, i) => addDays(from, i)); }
 
 route('/m/:slug', async ({ slug }, q) => {
   const c = await pubClinic(slug);
-  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o PsiCuidar</a></div></main></div>`;
+  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o ${SYS.system_name}</a></div></main></div>`;
   applyBrand(c);
   const types = c.types || [];
   const tId = q.get('t'), type = types.find(t => t.id === tId);
@@ -144,7 +144,7 @@ route('/m/:slug', async ({ slug }, q) => {
 }, { shell: false });
 
 async function bookingStep(c, type, sel) {
-  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório do PsiCuidar)? Basta entrar.</p>
+  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório daqui)? Basta entrar.</p>
     <div class="grid g2 collapse">
       <form data-form="pubSignup" class="stack"><h3>Criar conta</h3><input type="hidden" name="back" value="${location.hash}">
         <label class="fl">Nome completo<input class="in" name="name" required></label>

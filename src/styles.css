@@ -244,3 +244,11 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;margin-top:10px}
 .grid>.card{margin-top:0}
 .doctype{display:flex;flex-direction:column;justify-content:flex-start;gap:4px}
 @media (max-width:900px){.scene{aspect-ratio:1.15;place-items:center} .bigmark{width:50%;transform:translateY(-2%)} .bubble.b1{left:14px;top:14px} .bubble.b2{right:14px;bottom:14px}}
+
+/* administração e identidade editável */
+.wordlogo{display:inline-flex;align-items:center;gap:9px;font-family:var(--disp);font-size:1.35rem;color:var(--brand)} .wordlogo img{height:38px;width:38px;object-fit:contain} .wordlogo.big{font-size:2rem} .wordlogo.big img{height:64px;width:64px}
+.brandlogo,.authlogo{max-width:min(260px,62vw);object-fit:contain}
+.sysprev{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg)} .sp-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#fff;border-bottom:1px solid var(--line)} .sp-top .sp{flex:1} .sp-hero{padding:22px 16px} .sp-hero b{display:block;font-family:var(--disp);font-size:1.5rem;line-height:1.12;color:var(--navy);text-wrap:balance} .sysprev .btn{pointer-events:none} .sysprev .btn.accent{background:var(--accent);color:#fff;border-color:transparent} .sysprev .foot{overflow-wrap:anywhere}
+.sysimg .brandprev{min-height:74px} .sysimg .brandprev img{max-height:58px;max-width:100%} .stack.tight{gap:6px} .warnbox{background:var(--warn-50);color:var(--warn);border-radius:10px;padding:10px 12px}
+.foot{overflow-wrap:anywhere}
+@media (max-width:700px){.mrow{flex-wrap:wrap;align-items:flex-start;row-gap:10px} .mrow .grow{flex:1 1 calc(100% - 60px);min-width:0;overflow-wrap:anywhere} nav.tabs{flex-wrap:wrap;overflow:visible} nav.tabs a{padding:8px 12px;font-size:.84rem}}

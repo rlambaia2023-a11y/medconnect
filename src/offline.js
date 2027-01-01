@@ -376,6 +376,6 @@ setInterval(async () => {
 }, 30000);
 
 /* ---------- conteúdo clínico mais sensível nunca fica copiado no aparelho: só com internet ---------- */
-const ONLINE_ONLY = new Set(['patient_records', 'private_notes', 'psy_documents', 'mood_entries', 'consents']);
+const ONLINE_ONLY = new Set(['patient_records', 'private_notes', 'psy_documents', 'mood_entries', 'consents', 'platform_settings']);
 for (const m of ['list', 'insert', 'upsert', 'update', 'remove']) { const off = db[m]; db[m] = (t, ...a) => ONLINE_ONLY.has(t) ? Remote[m](t, ...a) : off(t, ...a); }
 { const one = db.one; db.one = async (t, q) => ONLINE_ONLY.has(t) ? (await Remote.list(t, { ...q, limit: 1 }))[0] || null : one(t, q); }

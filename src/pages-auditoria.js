@@ -10,6 +10,8 @@ const AUD_TIPO = {
   tela_visitada: 'Tela visitada', consulta_marcada: 'Sessão marcada',
   consulta_cancelada: 'Sessão cancelada', link_compartilhado: 'Link compartilhado',
   link_gerado: 'Link gerado',
+  identidade_alterada: 'Identidade alterada', cadastro_editado: 'Cadastro editado', email_alterado: 'E-mail trocado',
+  cadastro_excluido: 'Cadastro excluído', psicologo_criado: 'Psicólogo(a) cadastrado(a)', senha_redefinida: 'Senha redefinida',
 };
 const AUD_MOTIVO = {
   credenciais: 'e-mail ou senha incorretos', aguardando_aprovacao: 'aguardando aprovação',
@@ -26,18 +28,18 @@ route('/auditoria', async (_, q) => {
   try {
     r = await db.rpc('auditoria_resumo', { p_dias: dias });
   } catch (e) {
-    return html`<div class="pagehead"><h1>Auditoria e Uso</h1><a class="btn" href="#/master">Painel master</a></div>
+    return html`${admHead('#/auditoria')}
       <div class="card"><h2>Registro ainda não ligado no banco</h2>
         <p>Para começar a registrar acessos e uso, falta aplicar a migração
         <code>supabase/migrations/002_auditoria_uso.sql</code> no Supabase do PsiCuidar
-        (projeto medconecta → SQL Editor → colar o arquivo inteiro → Run).
+        (projeto psicuidar → SQL Editor → colar o arquivo inteiro → Run).
         Ela é aditiva e pode ser rodada de novo sem efeito colateral.</p>
         <p class="small muted">Enquanto isso, o sistema funciona normalmente e nenhum evento é gravado.
         Erro devolvido pelo banco: <code>${e.message}</code></p></div>`;
   }
   const t = r.totais || {};
   const kpi = (l, v) => html`<div class="card kpi"><div class="l">${l}</div><div class="v">${v ?? 0}</div></div>`;
-  return html`<div class="pagehead"><h1>Auditoria e Uso</h1><a class="btn" href="#/master">Painel master</a></div>
+  return html`${admHead('#/auditoria')}
     ${seg}
     ${(r.avisos || []).length ? html`<div class="banner bad">Parte do resumo não carregou: ${r.avisos.map(a => `${a.bloco} (${a.erro})`).join(' · ')}</div>` : ''}
     <div class="grid g4" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
@@ -70,6 +72,7 @@ route('/auditoria', async (_, q) => {
     <div class="card"><h2>Guardado por quanto tempo</h2>
       <p class="small muted">Os eventos ficam guardados por cerca de 180 dias, só com metadado
       (quem, o quê, quando): sem senha, sem token e sem nome, telefone ou qualquer dado de paciente.
+      Entradas de pacientes aparecem só como “(paciente)”, sem nome, por sigilo.
       A limpeza dos eventos antigos é manual, por este botão.</p>
       <button class="btn" data-act="audLimpar">Limpar eventos com mais de 180 dias</button></div>`;
 }, { need: 'master' });

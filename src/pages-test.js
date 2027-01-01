@@ -39,7 +39,7 @@ route('/testar-sala', async () => {
     </div>
     <div class="card hi"><h2>${icon('video')} Chamada de teste com outra pessoa</h2>
       <p class="small">Abra a sala de teste aqui e o link do convidado em outro aparelho (celular, outro computador ou outra pessoa). Testa a conexão real: vídeo dos dois lados, áudio, chat e compartilhamento de tela. Não cria sessão.</p>
-      <label class="fl">Link do convidado<div class="row"><input class="in grow" readonly value="${base}" onclick="this.select()"><button class="btn sm" data-act="copy" data-text="${base}">${icon('copy')} Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Sala de teste PsiCuidar: ' + base)}">WhatsApp</a></div></label>
+      <label class="fl">Link do convidado<div class="row"><input class="in grow" readonly value="${base}" onclick="this.select()"><button class="btn sm" data-act="copy" data-text="${base}">${icon('copy')} Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Sala de teste ' + SYS.system_name + ': ' + base)}">WhatsApp</a></div></label>
       <div class="row" style="margin-top:12px"><a class="btn primary" href="#/sala-teste/${tok}?p=m">${icon('video')} Entrar na sala de teste</a></div></div>`;
 }, { need: 'staff' });
 
@@ -137,7 +137,7 @@ act('mtScreen', async () => {
 route('/sala-teste/:tok', async ({ tok }, q) => {
   if (!/^[0-9a-f-]{36}$/i.test(tok)) return html`<div class="room-msg"><h2>Link de teste inválido</h2><a class="btn" href="#/">Voltar</a></div>`;
   const host = q.get('p') === 'm';
-  const c = (isStaff() && S.clinic) || { doctor_name: 'PsiCuidar' };
+  const c = (isStaff() && S.clinic) || { doctor_name: SYS.system_name };
   if (isStaff()) applyBrand(S.clinic);
   const a = { id: 'teste', room_token: tok };
   after(async () => { ROOM = new Room(a, host, c); ROOM.test = true; try { await ROOM.media(); } catch (e) { document.getElementById('rLobbyErr').textContent = 'Não conseguimos acessar câmera/microfone: ' + mtErr(e); } });

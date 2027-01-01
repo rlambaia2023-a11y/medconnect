@@ -13,7 +13,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(VER).then(c => c.put('/', cp)); } return r; }).catch(() => caches.match('/', { ignoreSearch: true })));
     return;
   }
-  const staticHit = (url.origin === location.origin && /\.(png|svg|woff2|webmanifest)$/.test(url.pathname))
+  const staticHit = (url.origin === location.origin && /\.(png|svg|woff2)$/.test(url.pathname))
     || (url.hostname.endsWith('.supabase.co') && url.pathname.includes('/object/public/marcas/'));
   if (staticHit) e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok || r.type === 'opaque') { const cp = r.clone(); caches.open(VER).then(c => c.put(req, cp)); } return r; })));
 });

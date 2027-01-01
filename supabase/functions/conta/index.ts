@@ -39,6 +39,7 @@ const fail = (m: string, s = 400) => out({ error: m }, s);
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const slugify = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^(dra?|dr)\.?\s+/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "psicologia";
 
+const sysName = async () => String((await admin.from("platform_settings").select("system_name").eq("id", 1).maybeSingle()).data?.system_name || "PsiCuidar");
 const isAdminEmail = async (e: string) => !!(await admin.from("platform_admins").select("email").eq("email", e.toLowerCase()).maybeSingle()).data;
 // o consultório só define senha ou convida contas que são apenas pacientes dele: nunca master, psicólogo(a) ou paciente de outro consultório
 async function onlyPatientOf(userId: string, clinicId: string) {
@@ -55,7 +56,7 @@ async function createUser(email: string, password: string, name: string) {
   if (await isAdminEmail(email)) throw new Error("Este e-mail não pode ser usado neste cadastro.");
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } });
   if (error) {
-    if (/already|registered|exists/i.test(error.message)) throw new Error("Este e-mail já tem conta no PsiCuidar. Use \"Entrar\" (ou \"Esqueci a senha\").");
+    if (/already|registered|exists/i.test(error.message)) throw new Error("Este e-mail já tem conta aqui. Use \"Entrar\" (ou \"Esqueci a senha\").");
     throw new Error(error.message);
   }
   return data.user!;
@@ -71,7 +72,7 @@ async function sendEmail(to: string, name: string, subject: string, html: string
   if (!key || !from) return false;
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": key, "Content-Type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: { name: "PsiCuidar", email: from }, to: [{ email: to, name }], subject, htmlContent: html }),
+    body: JSON.stringify({ sender: { name: await sysName(), email: from }, to: [{ email: to, name }], subject, htmlContent: html }),
   });
   if (!r.ok) console.error("brevo", r.status, await r.text());
   return r.ok;
@@ -86,14 +87,14 @@ function inviteHtml(c: any, name: string, link: string) {
   <p style="text-align:center;margin:28px 0"><a href="${link}" style="background:${cor};color:#fff;padding:14px 26px;border-radius:10px;text-decoration:none;font-weight:bold">Validar meu cadastro</a></p>
   <p style="font-size:13px;color:#555">Se o botão não abrir, copie este endereço no navegador:<br>${link}</p>
   <p style="font-size:13px;color:#555">O link vale por 7 dias. Se você não reconhece este cadastro, ignore este e-mail.</p>
-  <hr style="border:0;border-top:1px solid #e2e9ef"><p style="font-size:12px;color:#7b879c">PsiCuidar</p></div>`;
+  <hr style="border:0;border-top:1px solid #e2e9ef"></div>`;
 }
 async function makeInvite(clinic: any, patient: any, userId: string, by: string | null) {
   await admin.from("patient_invites").update({ used_at: new Date().toISOString() }).eq("patient_id", patient.id).is("used_at", null);
   const { data: inv, error } = await admin.from("patient_invites").insert({ clinic_id: clinic.id, patient_id: patient.id, user_id: userId, created_by: by }).select("token").single();
   if (error) throw new Error(error.message);
   const link = `${SITE}/#/ativar/${inv.token}`;
-  const sent = patient.email ? await sendEmail(patient.email, patient.name, `${clinic.name}: valide seu cadastro no PsiCuidar`, inviteHtml(clinic, patient.name, link)) : false;
+  const sent = patient.email ? await sendEmail(patient.email, patient.name, `${clinic.name}: valide seu cadastro`, inviteHtml(clinic, patient.name, link)) : false;
   if (sent) await admin.from("patient_invites").update({ email_sent: true }).eq("token", inv.token);
   return { link, email_sent: sent };
 }
@@ -102,6 +103,11 @@ async function clinicIsApproved(clinicId: string) {
   const { data: c } = await admin.from("clinics").select("approval").eq("id", clinicId).maybeSingle();
   return c?.approval === "aprovado";
 }
+async function masterOf(req: Request) {
+  const { data: me } = await admin.auth.getUser((req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, ""));
+  return me?.user && await isAdminEmail(me.user.email || "") ? me.user : null;
+}
+const registrar = (me: any, tipo: string, clinicId: string | null, motivo: string) => admin.from("eventos_auditoria").insert({ usuario_id: me.id, email: me.email, papel: "master", tipo, detalhe: { ...(clinicId ? { clinic_id: clinicId } : {}), motivo } });
 async function staffOf(req: Request, clinicId: string) {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: me } = await admin.auth.getUser(jwt);
@@ -122,17 +128,48 @@ Deno.serve(async (req) => {
       await createUser(email, String(b.password || ""), name);
       return out({ ok: true });
     }
-    if (b.action === "signup_medico") {
+    if (b.action === "master_email" || b.action === "master_excluir") {
+      const me = await masterOf(req); if (!me) return fail("Sem permissão.", 403);
+      const { data: c } = await admin.from("clinics").select("id, owner_id, doctor_name").eq("id", String(b.clinic_id || "")).maybeSingle();
+      if (!c) return fail("Cadastro não encontrado.");
+      const { data: u } = await admin.auth.admin.getUserById(c.owner_id);
+      const ehMaster = await isAdminEmail(u?.user?.email || "");
+      if (ehMaster) return fail("A conta da administração não pode ser alterada por aqui.");
+      if (b.action === "master_email") {
+        if (!emailOk(email)) return fail("E-mail inválido.");
+        if (await isAdminEmail(email) || (await admin.rpc("user_id_by_email", { p_email: email })).data) return fail("Este e-mail já é usado por outra conta.");
+        const { error } = await admin.auth.admin.updateUserById(c.owner_id, { email, email_confirm: true });
+        if (error) throw new Error(error.message);
+        await admin.from("clinic_members").update({ email }).eq("clinic_id", c.id).eq("user_id", c.owner_id);
+        await admin.from("patients").update({ email }).eq("user_id", c.owner_id);
+        await registrar(me, "email_alterado", c.id, c.doctor_name);
+        return out({ ok: true });
+      }
+      const { count, error: e1 } = await admin.from("patients").select("id", { count: "exact", head: true }).eq("clinic_id", c.id);
+      if (e1 || count === null) throw new Error("Não foi possível conferir os pacientes. Nada foi excluído.");
+      if (count > 0) return fail("Este consultório já tem pacientes. O prontuário precisa ser guardado: use a situação “suspenso”.");
+      const { error } = await admin.from("clinics").delete().eq("id", c.id);
+      if (error) throw new Error(error.message);
+      const outro = (await admin.from("patients").select("id").eq("user_id", c.owner_id).limit(1)).data?.length || (await admin.from("clinic_members").select("user_id").eq("user_id", c.owner_id).limit(1)).data?.length;
+      if (!outro) await admin.auth.admin.deleteUser(c.owner_id);
+      await registrar(me, "cadastro_excluido", null, c.doctor_name);
+      return out({ ok: true });
+    }
+    if (b.action === "signup_medico" || b.action === "master_criar") {
+      const master = b.action === "master_criar" ? await masterOf(req) : null;
+      if (b.action === "master_criar" && !master) return fail("Sem permissão.", 403);
       const doctor = String(b.doctor_name || "").trim();
       if (doctor.length < 5) return fail("Informe seu nome completo.");
       const crp = String(b.council || "").replace(/\s+/g, "").toUpperCase().replace(/^CRP/, "");
+      if (master && !crp) return fail("Informe o CRP.");
       if (crp && !/^\d{2}\/\d{3,6}$/.test(crp)) return fail("Informe o CRP com a região e o número, por exemplo 03/12345.");
       const user = await createUser(email, String(b.password || ""), doctor);
       let base = slugify(doctor), slug = base, n = 1;
       if (base.length < 3) base = slug = base + "-psi";
       while ((await admin.from("clinics").select("id").eq("slug", slug).maybeSingle()).data) slug = `${base}-${++n}`;
+      const { data: st } = await admin.from("platform_settings").select("system_name, color_primary, color_accent").eq("id", 1).maybeSingle();
       const { data: c, error } = await admin.from("clinics").insert({
-        slug, name: String(b.clinic_name || "").trim() || doctor, doctor_name: doctor, council: crp ? "CRP " + crp : null, contract_text: CONTRATO,
+        slug, name: String(b.clinic_name || "").trim() || doctor, doctor_name: doctor, council: crp ? "CRP " + crp : null, contract_text: CONTRATO.replaceAll("PsiCuidar", st?.system_name || "PsiCuidar"), ...(st ? { color_primary: st.color_primary, color_accent: st.color_accent } : {}), ...(master ? { approval: "aprovado" } : {}),
         specialty: String(b.specialty || "").trim() || null, whatsapp: String(b.whatsapp || "").replace(/\D/g, "") || null, email, owner_id: user.id,
       }).select().single();
       if (error) { await admin.auth.admin.deleteUser(user.id); throw new Error(error.message); }
@@ -144,6 +181,7 @@ Deno.serve(async (req) => {
         { clinic_id: c.id, name: "Primeira sessão", duration_min: 50, price: 0, sort: 1, active: false, description: "Para a gente se conhecer e entender o que você busca." },
         { clinic_id: c.id, name: "Psicoterapia individual", duration_min: 50, price: 0, sort: 2, active: false, description: "Sessão por vídeo." },
       ]);
+      if (master) await registrar(master, "psicologo_criado", c.id, doctor);
       return out({ ok: true, slug });
     }
     if (b.action === "definir_senha") {
@@ -164,10 +202,12 @@ Deno.serve(async (req) => {
       } else if (b.clinic_id && isMaster) {
         const { data: c } = await admin.from("clinics").select("owner_id").eq("id", b.clinic_id).maybeSingle();
         target = c?.owner_id || null;
+        if (target && await isAdminEmail((await admin.auth.admin.getUserById(target)).data?.user?.email || "")) return fail("Troque a sua senha em Administração, Minha conta.");
       } else return fail("Sem permissão.", 403);
       if (!target) return fail("Conta não encontrada.");
       const { error } = await admin.auth.admin.updateUserById(target, { password: pw });
       if (error) throw new Error(error.message);
+      if (!b.patient_id) await registrar(me.user, "senha_redefinida", b.clinic_id, "");
       return out({ ok: true });
     }
     if (b.action === "criar_paciente") {
@@ -197,7 +237,7 @@ Deno.serve(async (req) => {
       if (error) { if (!linked && userId) await admin.auth.admin.deleteUser(userId); throw new Error(error.message); }
       if (linked) {
         const link = `${SITE}/#/m/${clinic.slug}/entrar`;
-        const sent = await sendEmail(email, name, `${clinic.name}: seu acesso no PsiCuidar`, `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>${esc(clinic.name)}</h2><p>Olá, ${esc(name.split(" ")[0])}! O consultório ${esc(clinic.name)} adicionou você aos pacientes dele. Entre com o e-mail e a senha que você já usa no PsiCuidar:</p><p><a href="${link}">${link}</a></p></div>`);
+        const sent = await sendEmail(email, name, `${clinic.name}: seu acesso`, `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>${esc(clinic.name)}</h2><p>Olá, ${esc(name.split(" ")[0])}! O consultório ${esc(clinic.name)} adicionou você aos pacientes dele. Entre com o e-mail e a senha que você já usa aqui:</p><p><a href="${link}">${link}</a></p></div>`);
         return out({ ok: true, patient_id: p.id, linked, link, email_sent: sent });
       }
       const inv = await makeInvite(clinic, p, userId!, me.id);

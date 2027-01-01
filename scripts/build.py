@@ -14,9 +14,9 @@ fonts = {f.name: base64.b64encode(f.read_bytes()).decode() for f in sorted((src 
 pngs = {f.name: base64.b64encode(f.read_bytes()).decode() for f in sorted(icons.glob('*.png'))}
 sw = (src / 'sw.js').read_text().replace('__VER__', hashlib.sha1(out.encode()).hexdigest()[:10])
 # páginas legais públicas (/privacidade, /termos): exigidas pelo Google para publicar o app OAuth
-LEGAL_TPL = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · PsiCuidar</title><link rel="icon" href="/icon.svg">
+LEGAL_TPL = '''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · %%NOME%%</title><link rel="icon" href="/icon.svg">
 <style>body{{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#141a33;background:#f6f7fc;line-height:1.6}}header{{background:#2F3F8F;color:#fff;padding:14px 20px}}header a{{color:#fff;text-decoration:none;font-weight:700}}main{{max-width:780px;margin:24px auto;background:#fff;border:1px solid #e2e9ef;border-radius:14px;padding:24px 28px}}h1{{color:#2F3F8F;margin-top:0}}h2{{font-size:1.1rem;margin-top:28px}}.upd{{color:#5b6680;font-size:.9rem}}a{{color:#2F3F8F}}code{{background:#eef4f8;padding:1px 5px;border-radius:5px}}footer{{text-align:center;color:#7b879c;font-size:.85rem;padding:20px}}@media(max-width:600px){{main{{margin:0;border-radius:0;padding:18px 16px}}}}</style></head>
-<body><header><a href="/">PsiCuidar</a></header><main>{body}</main><footer><a href="/privacidade">Política de Privacidade</a> · <a href="/termos">Termos de Serviço</a> · PsiCuidar<br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO</footer></body></html>'''
+<body><header><a href="/">%%NOME%%</a></header><main>{body}</main><footer><a href="/privacidade">Política de Privacidade</a> · <a href="/termos">Termos de Serviço</a> · %%NOME%%%%CREDITOS%%</footer></body></html>'''
 legal = {
   '/privacidade': LEGAL_TPL.format(title='Política de Privacidade', body=(src / 'legal' / 'privacidade.html').read_text(encoding='utf-8')),
   '/termos': LEGAL_TPL.format(title='Termos de Serviço', body=(src / 'legal' / 'termos.html').read_text(encoding='utf-8')),
@@ -60,7 +60,33 @@ async function turnServers() {
     return list;
   } catch (e) { console.error("TURN cloudflare:", e.message); return turnCache.servers; }
 }
-const page = HTML.replace('/*CONFIG*/{url:"",key:"",ice:[]}', JSON.stringify({ url: URL_SB, key: KEY_SB, ice: ICE }).replace(/</g, "\\u003c"));
+// identidade do sistema (Administração > Identidade): lida do banco, com cópia de 10 s; se o banco falhar, vale a última ou o padrão
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let brand = { at: 0, v: null, p: null };
+async function getBrand() {
+  if (Date.now() - brand.at < 10000) return brand.v;
+  brand.p ||= (async () => {
+    try {
+      const r = await fetch(URL_SB + "/rest/v1/platform_settings?select=*&id=eq.1", { headers: { apikey: KEY_SB, Accept: "application/json" }, signal: AbortSignal.timeout(2500) });
+      const j = r.ok ? await r.json() : null; if (j?.[0]) brand.v = j[0]; else console.error("identidade:", r.status);
+    } catch (e) { console.error("identidade:", e.message); }
+    brand.at = Date.now(); brand.p = null; return brand.v;
+  })();
+  return brand.p;
+}
+const sub = (t, pares) => pares.reduce((a, [k, v]) => a.replaceAll(k, () => v), t);
+const iconOf = b => b?.icon_path ? URL_SB + "/storage/v1/object/public/marcas/" + b.icon_path : "/icon.svg";
+function pageFor(b) {
+  const cfg = JSON.stringify({ url: URL_SB, key: KEY_SB, ice: ICE, ...(b ? { brand: b } : {}) }).replace(/</g, "\\u003c");
+  let h = HTML.replace('/*CONFIG*/{url:"",key:"",ice:[]}', () => cfg);
+  if (b) h = h.replace(/<title>.*?<\/title>/, () => "<title>" + esc(b.system_name + (b.slogan ? " · " + b.slogan : "")) + "</title>").replace('name="theme-color" content="#2F3F8F"', () => 'name="theme-color" content="' + esc(b.color_primary) + '"').replace('rel="icon" href="/icon.svg" type="image/svg+xml"', () => 'rel="icon" href="' + esc(iconOf(b)) + '"');
+  return h;
+}
+function legalFor(html, b) {
+  const n = esc(b?.system_name || "PsiCuidar"), cor = b?.color_primary || "#2F3F8F";
+  const cred = b ? [b.show_creation && b.footer_creation, b.show_idea && b.footer_idea].filter(Boolean).join(" · ") : "Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO";
+  return sub(html, [["%%NOME%%", n], ["%%CREDITOS%%", (cred ? "<br>" + esc(cred) : "") + (b?.footer_text ? "<br>" + esc(b.footer_text) : "")], ["%%EMAIL%%", esc(b?.contact_email || "mh.cuidarsaude@gmail.com")], ["#2F3F8F", cor]]);
+}
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -74,7 +100,7 @@ const csp = [
   "form-action 'self'",
 ].join("; ");
 const sec = { "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Strict-Transport-Security": "max-age=31536000", "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), geolocation=()" };
-const manifest = JSON.stringify({ name: "PsiCuidar", short_name: "PsiCuidar", description: "Consultório de psicologia online", start_url: "/", display: "standalone", background_color: "#f6f7fc", theme_color: "#2F3F8F", lang: "pt-BR", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }, { src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] });
+const manifestFor = b => JSON.stringify({ name: b?.system_name || "PsiCuidar", short_name: b?.system_name || "PsiCuidar", description: b?.slogan || "Consultório de psicologia online", start_url: "/", display: "standalone", background_color: "#f6f7fc", theme_color: b?.color_primary || "#2F3F8F", lang: "pt-BR", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }, { src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }, { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] });
 
 // salas de vídeo: só repassa a sinalização WebRTC entre os 2 participantes (psicólogo(a) e paciente) da mesma consulta
 const rooms = new Map();
@@ -84,7 +110,7 @@ const others = (ws) => [...(rooms.get(ws.data.room) || [])].filter(x => x !== ws
 const CANON = String(Bun.env.CANONICAL_HOST || "").trim().toLowerCase();
 Bun.serve({
   port: Number(Bun.env.PORT || 3000),
-  fetch(req, server) {
+  async fetch(req, server) {
     const { pathname, search, host, searchParams } = new URL(req.url);
     if (pathname === "/health") return new Response("ok");
     if (pathname === "/ice") return turnServers().then(t => new Response(JSON.stringify({ iceServers: [...ICE, ...t] }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }));
@@ -103,9 +129,9 @@ Bun.serve({
     const font = FONTS[pathname.slice(1)];
     if (font) return new Response(font, { headers: { "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable" } });
     if (pathname === "/sw.js") return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/" } });
-    if (LEGAL[pathname]) return new Response(LEGAL[pathname], { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
-    if (pathname === "/manifest.webmanifest") return new Response(manifest, { headers: { "Content-Type": "application/manifest+json" } });
-    return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...sec } });
+    if (LEGAL[pathname]) return new Response(legalFor(LEGAL[pathname], await getBrand()), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" } });
+    if (pathname === "/manifest.webmanifest") return new Response(manifestFor(await getBrand()), { headers: { "Content-Type": "application/manifest+json" } });
+    return new Response(pageFor(await getBrand()), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...sec } });
   },
   websocket: {
     maxPayloadLength: 64 * 1024,

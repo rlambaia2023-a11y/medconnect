@@ -255,6 +255,14 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;margin-top:10px}
 .grid>.card{margin-top:0}
 .doctype{display:flex;flex-direction:column;justify-content:flex-start;gap:4px}
 @media (max-width:900px){.scene{aspect-ratio:1.15;place-items:center} .bigmark{width:50%;transform:translateY(-2%)} .bubble.b1{left:14px;top:14px} .bubble.b2{right:14px;bottom:14px}}
+
+/* administração e identidade editável */
+.wordlogo{display:inline-flex;align-items:center;gap:9px;font-family:var(--disp);font-size:1.35rem;color:var(--brand)} .wordlogo img{height:38px;width:38px;object-fit:contain} .wordlogo.big{font-size:2rem} .wordlogo.big img{height:64px;width:64px}
+.brandlogo,.authlogo{max-width:min(260px,62vw);object-fit:contain}
+.sysprev{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg)} .sp-top{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#fff;border-bottom:1px solid var(--line)} .sp-top .sp{flex:1} .sp-hero{padding:22px 16px} .sp-hero b{display:block;font-family:var(--disp);font-size:1.5rem;line-height:1.12;color:var(--navy);text-wrap:balance} .sysprev .btn{pointer-events:none} .sysprev .btn.accent{background:var(--accent);color:#fff;border-color:transparent} .sysprev .foot{overflow-wrap:anywhere}
+.sysimg .brandprev{min-height:74px} .sysimg .brandprev img{max-height:58px;max-width:100%} .stack.tight{gap:6px} .warnbox{background:var(--warn-50);color:var(--warn);border-radius:10px;padding:10px 12px}
+.foot{overflow-wrap:anywhere}
+@media (max-width:700px){.mrow{flex-wrap:wrap;align-items:flex-start;row-gap:10px} .mrow .grow{flex:1 1 calc(100% - 60px);min-width:0;overflow-wrap:anywhere} nav.tabs{flex-wrap:wrap;overflow:visible} nav.tabs a{padding:8px 12px;font-size:.84rem}}
 </style>
 </head>
 <body>
@@ -292,7 +300,18 @@ const IC = {
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', note: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', ext: 'M14 3h7v7M21 3l-9 9M19 14v7H3V5h7',
 };
 const icon = (n, cls = '') => raw(`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n] || IC.file}"/></svg>`);
-const LOGO_MARK = () => raw(`<img class="mk" src="/icon.svg" alt="">`);
+/* identidade do sistema: vem do banco (o servidor já entrega na página) e é editada em Administração */
+const SYS_PADRAO = { system_name: 'PsiCuidar', slogan: 'Cuidado psicológico, perto de você.', hero_title: 'Atendimento psicológico online, com sigilo e cuidado.', hero_text: 'Agenda, sessões por vídeo, prontuário e documentos num só lugar. Para quem atende e para quem é atendido.', color_primary: '#2F3F8F', color_accent: '#7B68B5', logo_path: null, icon_path: null, contact_email: 'mh.cuidarsaude@gmail.com', support_whatsapp: null, footer_creation: 'Criação e desenvolvimento: Mh.cuidarsaude@gmail.com', footer_idea: 'Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO', footer_text: '', show_slogan: true, show_creation: true, show_idea: true, show_contact: false };
+const SYS = { ...SYS_PADRAO, ...(CFG.brand || {}) };
+const sysIcon = (s = SYS) => s.icon_path ? db.publicUrl(s.icon_path) : '/icon.svg';
+const LOGO_MARK = () => html`<img class="mk" src="${sysIcon()}" alt="">`;
+const sysLogo = (cls = 'brandlogo', s = SYS) => s.logo_path ? html`<img class="${cls}" src="${db.publicUrl(s.logo_path)}" alt="${s.system_name}">`
+  : s.system_name === 'PsiCuidar' && !s.icon_path ? html`<img class="${cls}" src="/logo.svg" alt="PsiCuidar">`
+  : html`<span class="wordlogo ${cls === 'authlogo' ? 'big' : ''}"><img src="${sysIcon(s)}" alt=""><b>${s.system_name}</b></span>`;
+/* créditos e contato do rodapé, iguais em todas as páginas */
+const sysCredits = (s = SYS) => { const l = [s.show_creation && s.footer_creation, s.show_idea && s.footer_idea].filter(Boolean).join(' · ');
+  return html`${l ? html`<br>${l}` : ''}${s.footer_text ? html`<br>${s.footer_text}` : ''}${s.show_contact ? html`<br>Contato: <a href="mailto:${s.contact_email}">${s.contact_email}</a>${s.support_whatsapp ? html` · <a href="https://wa.me/${s.support_whatsapp.length > 11 ? '' : '55'}${s.support_whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ''}` : ''}`; };
+const sysFooter = (s = SYS) => html`${s.system_name}${s.show_slogan && s.slogan ? ' · ' + s.slogan : ''} · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a>${sysCredits(s)}`;
 
 /* ---------- formatação ---------- */
 const BRL = n => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -396,7 +415,7 @@ const db = {
    consultório não aprovado não lê nem grava dado nenhum. */
 const clinicApproval = c => c ? (c.approval || 'pendente') : 'aprovado';
 function approvalMessage(status) {
-  if (status === 'recusado') return 'Seu cadastro no PsiCuidar não foi aprovado. Se você acha que houve engano, fale com o suporte.';
+  if (status === 'recusado') return 'Seu cadastro no ' + SYS.system_name + ' não foi aprovado. Se você acha que houve engano, fale com o suporte.';
   return 'Seu cadastro está em análise. Conferimos o seu CRP e, assim que for aprovado, você entra normalmente com seu e-mail e senha.';
 }
 function approvalBlocked(c) { const s = clinicApproval(c); return s === 'aprovado' ? null : s; }
@@ -535,9 +554,9 @@ const isPatient = () => !!S.user && !S.member;
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const t = f < 0 ? 0 : 255, p = Math.abs(f); r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
 function applyBrand(c) {
   const r = document.documentElement.style;
-  const p = c?.color_primary || '#2F3F8F', a = c?.color_accent || '#7B68B5';
+  const p = c?.color_primary || SYS.color_primary, a = c?.color_accent || SYS.color_accent;
   r.setProperty('--brand', p); r.setProperty('--brand-600', shade(p, -0.18)); r.setProperty('--brand-50', shade(p, 0.92)); r.setProperty('--brand-100', shade(p, 0.82));
-  r.setProperty('--accent', a); r.setProperty('--accent-50', shade(a, 0.9));
+  r.setProperty('--navy', shade(p, -0.32)); r.setProperty('--accent', a); r.setProperty('--accent-50', shade(a, 0.9));
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', p);
 }
 
@@ -682,7 +701,7 @@ const pname = p => p ? (p.social_name || p.name) : 'Paciente';
 const ageOf = b => b ? Math.floor((Date.now() - parseYmd(b)) / 31557600000) : null;
 const isMinor = b => { if (!b) return false; const d = parseYmd(b); d.setFullYear(d.getFullYear() + 18); return d > new Date(); };
 const contractOf = c => String(c.contract ?? c.contract_text ?? '').replaceAll('{{psicologo}}', c.doctor_name || '').replaceAll('{{crp}}', c.council || '');
-const helpCard = () => html`<div class="card help"><div class="row"><span class="fi2">${icon('heart')}</span><div class="grow"><b>Precisa de ajuda agora?</b><div class="small">O PsiCuidar não é um serviço de emergência. Se estiver em sofrimento intenso ou em risco, fale com alguém agora:</div></div></div>
+const helpCard = () => html`<div class="card help"><div class="row"><span class="fi2">${icon('heart')}</span><div class="grow"><b>Precisa de ajuda agora?</b><div class="small">Este site não é um serviço de emergência. Se estiver em sofrimento intenso ou em risco, fale com alguém agora:</div></div></div>
   <div class="row"><a class="btn sm primary" href="tel:188">${icon('phone')} CVV 188</a><a class="btn sm" href="tel:192">${icon('phone')} SAMU 192</a></div><div class="tiny muted">O CVV atende 24 horas, todos os dias, de graça e com sigilo. Também tem chat em <a href="https://cvv.org.br" target="_blank" rel="noopener">cvv.org.br</a>.</div></div>`;
 /* campos extras do cadastro do paciente: urgência, cidade e responsável legal */
 const extraFields = (p = {}) => html`<label class="fl span2">Nome social (opcional)<input class="in" name="social_name" value="${p.social_name || ''}"></label>
@@ -1079,7 +1098,7 @@ setInterval(async () => {
 }, 30000);
 
 /* ---------- conteúdo clínico mais sensível nunca fica copiado no aparelho: só com internet ---------- */
-const ONLINE_ONLY = new Set(['patient_records', 'private_notes', 'psy_documents', 'mood_entries', 'consents']);
+const ONLINE_ONLY = new Set(['patient_records', 'private_notes', 'psy_documents', 'mood_entries', 'consents', 'platform_settings']);
 for (const m of ['list', 'insert', 'upsert', 'update', 'remove']) { const off = db[m]; db[m] = (t, ...a) => ONLINE_ONLY.has(t) ? Remote[m](t, ...a) : off(t, ...a); }
 { const one = db.one; db.one = async (t, q) => ONLINE_ONLY.has(t) ? (await Remote.list(t, { ...q, limit: 1 }))[0] || null : one(t, q); }
 
@@ -1098,18 +1117,18 @@ function brandBlock() {
   if (isStaff() && S.clinic) return html`<a class="logo" href="#/painel">${S.clinic.logo_path ? html`<img class="clogo" src="${db.publicUrl(S.clinic.logo_path)}" alt="">` : html`<span class="cmark">${initials(S.clinic.doctor_name)}</span>`}<span class="cname">${S.clinic.name}</span></a>`;
   const pc = S.user && !S.member && S.pclinic;
   if (pc) return html`<a class="logo" href="#/minha-area">${pc.logo_path ? html`<img class="clogo" src="${db.publicUrl(pc.logo_path)}" alt="">` : html`<span class="cmark">${initials(pc.doctor_name)}</span>`}<span class="cname">${pc.name}</span></a>`;
-  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}"><img class="brandlogo" src="/logo.svg" alt="PsiCuidar"></a>`;
+  return html`<a class="logo" href="${S.user ? homeOf() : '#/'}">${sysLogo()}</a>`;
 }
 function shell(body, nav) {
   const staff = isStaff();
   const key = String(nav).replace(/^\//, '').split('/')[0];
   const side = staff ? html`<nav class="side">
       ${NAV_STAFF.map(n => n[0] === '-' ? html`<div class="label">${n[1]}</div>` : html`<a href="#/${n[0]}" class="${key === n[0] ? 'on' : ''}">${icon(n[1])}<span>${n[2]}</span></a>`)}
-      ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Painel master</span></a><a href="#/auditoria" class="${key === 'auditoria' ? 'on' : ''}">${icon('shield')}<span>Auditoria e Uso</span></a>` : ''}
+      ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Administração</span></a><a href="#/auditoria" class="${key === 'auditoria' ? 'on' : ''}">${icon('shield')}<span>Quem entrou</span></a>` : ''}
       <div class="sep"></div>
       <a href="#/m/${S.clinic.slug}" target="_blank">${icon('ext')}<span>Ver minha página</span></a>
       <a href="#" data-act="logout">${icon('logout')}<span>Sair</span></a>
-      <div class="powered">${LOGO_MARK()} PsiCuidar</div>
+      <div class="powered">${LOGO_MARK()} ${SYS.system_name}</div>
     </nav><div class="scrim" data-act="menu"></div>` : '';
   after(() => netPill());
   if (staff) after(async () => { await loadNotif(); const d = document.getElementById('bellDot'); if (d) { d.textContent = NOTIF.unread; d.classList.toggle('hidden', !NOTIF.unread); } });
@@ -1117,13 +1136,13 @@ function shell(body, nav) {
       ${staff ? html`<button class="iconbtn only-m" data-act="menu" aria-label="Menu">${icon('menu')}</button>` : ''}
       ${brandBlock()}<span class="sp"></span>${S.user ? html`<button class="netpill" id="netpill" data-act="netInfo" hidden></button>` : ''}
       ${staff ? html`<button class="iconbtn" data-act="bell" aria-label="Avisos">${icon('bell')}<span class="dot hidden" id="bellDot"></span></button>` : ''}
-      ${S.master && !staff ? html`<a class="btn ghost sm" href="#/master">Master</a><a class="btn ghost sm" href="#/auditoria">Auditoria e Uso</a>` : ''}
+      ${S.master && !staff ? html`<a class="btn ghost sm" href="#/master">Administração</a>` : ''}
       ${S.user && !staff ? html`<button class="btn ghost sm" data-act="logout">${icon('logout')} Sair</button>` : ''}
       ${!S.user ? html`<a class="btn ghost sm" href="#/entrar">Entrar</a>` : ''}
     </header>
-    ${staff && S.clinic && !clinicOpen(S.clinic) ? html`<div class="banner bad">Sua página de agendamento está fora do ar. Fale com o suporte do PsiCuidar.</div>` : ''}
+    ${staff && S.clinic && !clinicOpen(S.clinic) ? html`<div class="banner bad">Sua página de agendamento está fora do ar. Fale com o suporte.</div>` : ''}
     <div class="shell ${staff ? '' : 'noside'}">${side}<main>${body}</main></div>
-    <footer class="foot">PsiCuidar · Cuidado psicológico, perto de você. · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a><br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO</footer>`;
+    <footer class="foot">${sysFooter()}</footer>`;
 }
 const clinicOpen = c => c.approval === 'aprovado' && c.plan_status === 'ativo';
 
@@ -1148,11 +1167,11 @@ route('/', async () => {
   if (S.user) { go(homeOf()); return ''; }
   applyBrand(null);
   return html`<div class="landing">
-    <header class="lp-top"><a class="logo" href="#/"><img class="brandlogo" src="/logo.svg" alt="PsiCuidar"></a><span class="sp"></span><a class="btn ghost sm hide-xs" href="#/entrar?paciente=1">Sou paciente</a><a class="btn sm" href="#/entrar">Entrar</a></header>
+    <header class="lp-top"><a class="logo" href="#/">${sysLogo()}</a><span class="sp"></span><a class="btn ghost sm hide-xs" href="#/entrar?paciente=1">Sou paciente</a><a class="btn sm" href="#/entrar">Entrar</a></header>
     <section class="hero">
       <div class="hero-t">
-        <h1>Atendimento psicológico online, com sigilo e cuidado.</h1>
-        <p>Agenda, sessões por vídeo, prontuário e documentos num só lugar. Para quem atende e para quem é atendido.</p>
+        <h1>${SYS.hero_title}</h1>
+        <p>${SYS.hero_text}</p>
         <div class="row"><a class="btn primary lg" href="#/criar-conta">Criar meu consultório</a><a class="btn lg" href="#/entrar?paciente=1">Sou paciente</a></div>
         <p class="tiny muted">O cadastro é liberado depois da conferência do CRP.</p>
       </div>
@@ -1165,11 +1184,11 @@ route('/', async () => {
       <div><h2>Durante</h2><p>A sala de vídeo abre no próprio navegador, com sala de espera e sem gravação. O vídeo vai criptografado de um aparelho ao outro, e você anota a evolução ao lado.</p></div>
       <div><h2>Depois</h2><p>A evolução fica no prontuário. Declaração, relatório, laudo e encaminhamento saem em PDF com a estrutura que o CFP pede.</p></div>
     </section>
-    <section class="sigilo"><div><h2>Quem lê o prontuário</h2><p>Só você. Nem a administração do PsiCuidar consegue abrir suas anotações, documentos ou dados dos pacientes: a regra está no banco de dados.</p></div>
+    <section class="sigilo"><div><h2>Quem lê o prontuário</h2><p>Só você. Nem a administração do sistema consegue abrir suas anotações, documentos ou dados dos pacientes: a regra está no banco de dados.</p></div>
       <ul><li>${icon('lock')}<span><b>Prontuário e anotações restritas separados</b>, como orienta a Resolução CFP nº 1/2009.</span></li>
       <li>${icon('note')}<span><b>Diário de humor</b> que o paciente escreve entre as sessões e você acompanha em gráfico.</span></li>
       <li>${icon('shield')}<span><b>Contrato online</b> no formato da Resolução CFP nº 9/2024, com data e versão do aceite.</span></li></ul></section>
-    <footer class="foot">PsiCuidar · <a href="/privacidade" target="_blank">Privacidade</a> · <a href="/termos" target="_blank">Termos</a><br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO<br>Em crise ou risco? Ligue 188 (CVV, 24 h, grátis) ou 192 (SAMU).</footer>
+    <footer class="foot">${sysFooter()}<br>Em crise ou risco? Ligue 188 (CVV, 24 h, grátis) ou 192 (SAMU).</footer>
   </div>`;
 }, { shell: false });
 
@@ -1180,7 +1199,7 @@ route('/entrar', async (_, q) => {
   if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
   const aviso = q.get('cadastro') === 'pendente' ? 'Cadastro recebido! ' + approvalMessage('pendente') : q.get('aviso') ? approvalMessage(q.get('aviso')) : '';
   return html`<div class="authbox card">
-    <div class="center">${raw('<img src="/logo.svg" alt="PsiCuidar" class="authlogo">')}</div>
+    <div class="center">${sysLogo('authlogo')}</div>
     <h1>Entrar</h1>${aviso ? html`<div class="termo warnbox" role="alert">${aviso}</div>` : ''}${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
     <form data-form="login" class="stack">
       <input type="hidden" name="volta" value="${q.get('volta') || ''}">
@@ -1189,7 +1208,7 @@ route('/entrar', async (_, q) => {
       <div class="formerr hidden"></div>
       <button class="btn primary block">Entrar</button>
     </form>
-    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Psicólogo(a): fale com o suporte do PsiCuidar.</p>
+    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Psicólogo(a): fale com o suporte${SYS.support_whatsapp || SYS.contact_email ? html`: <a href="mailto:${SYS.contact_email}">${SYS.contact_email}</a>` : ''}.</p>
     <hr>
     <h2>Sou paciente novo</h2>
     <p class="small muted">O cadastro é feito pela página do seu(sua) psicólogo(a). Cole aqui o link que ele enviou (ou só o final dele):</p>
@@ -1204,7 +1223,7 @@ onForm('login', async d => { await Auth.login(d.email, d.password); toast('Bem-v
 route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
-    <div class="center">${raw('<img src="/logo.svg" alt="PsiCuidar" class="authlogo">')}</div>
+    <div class="center">${sysLogo('authlogo')}</div>
     <h1>Crie seu consultório online</h1><p class="muted small">O administrador confere e registra o seu CRP antes de liberar o acesso. Se já quiser informar o número, ajuda a agilizar.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required autocomplete="name"></label>
@@ -1215,7 +1234,7 @@ route('/criar-conta', async () => {
       <label class="fl">E-mail de acesso<input class="in" name="email" type="email" required autocomplete="email"></label>
       <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
       <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a> (LGPD) do PsiCuidar.</label>
+      <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a> (LGPD) do ${SYS.system_name}.</label>
       <div class="formerr hidden span2"></div>
       <button class="btn primary block span2">Enviar cadastro</button>
     </form>
@@ -1244,14 +1263,14 @@ function pubFrame(c, body) {
     <header class="pub-top"><a class="logo" href="#/m/${c.slug}">${c.logo_path ? html`<img class="clogo" src="${db.publicUrl(c.logo_path)}" alt="">` : html`<span class="cmark">${initials(c.doctor_name)}</span>`}<span class="cname">${c.name}</span></a><span class="sp"></span>
       ${S.user ? html`<a class="btn ghost sm" href="#/minha-area">Minha área</a><button class="btn ghost sm" data-act="logout">Sair</button>` : html`<a class="btn ghost sm" href="#/m/${c.slug}/entrar">Entrar</a><a class="btn primary sm" href="#/m/${c.slug}/cadastro">Cadastrar</a>`}</header>
     <main class="pub-main">${body}</main>
-    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} PsiCuidar</a><br>Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO</footer>
+    <footer class="foot">${c.name}${c.council ? ' · ' + c.council : ''} · atendimento online pelo <a href="#/">${LOGO_MARK()} ${SYS.system_name}</a>${sysCredits()}</footer>
   </div>`;
 }
 function slotDays(from) { return [...Array(7)].map((_, i) => addDays(from, i)); }
 
 route('/m/:slug', async ({ slug }, q) => {
   const c = await pubClinic(slug);
-  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o PsiCuidar</a></div></main></div>`;
+  if (!c) return html`<div class="pub"><main class="pub-main"><div class="card center"><h1>Página não encontrada</h1><p class="muted">Confira o endereço com o consultório.</p><a class="btn" href="#/">Conhecer o ${SYS.system_name}</a></div></main></div>`;
   applyBrand(c);
   const types = c.types || [];
   const tId = q.get('t'), type = types.find(t => t.id === tId);
@@ -1286,7 +1305,7 @@ route('/m/:slug', async ({ slug }, q) => {
 }, { shell: false });
 
 async function bookingStep(c, type, sel) {
-  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório do PsiCuidar)? Basta entrar.</p>
+  if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório daqui)? Basta entrar.</p>
     <div class="grid g2 collapse">
       <form data-form="pubSignup" class="stack"><h3>Criar conta</h3><input type="hidden" name="back" value="${location.hash}">
         <label class="fl">Nome completo<input class="in" name="name" required></label>
@@ -1791,11 +1810,11 @@ onForm('patNewSave', async d => {
 function inviteResult(p, r) {
   const first = p.name.split(' ')[0];
   const msg = r.linked
-    ? `Olá, ${first}! O consultório ${S.clinic.name} adicionou você aos pacientes. Entre com o e-mail e a senha que você já usa no PsiCuidar: ${r.link}`
+    ? `Olá, ${first}! O consultório ${S.clinic.name} adicionou você aos pacientes. Entre com o e-mail e a senha que você já usa no ${SYS.system_name}: ${r.link}`
     : `Olá, ${first}! Aqui é do consultório ${S.clinic.name}. Fizemos o seu cadastro para atendimento online. Para validar e criar sua senha, acesse: ${r.link}\n(O link vale por 7 dias.)`;
-  const mail = `mailto:${p.email}?subject=${encodeURIComponent(S.clinic.name + ': valide seu cadastro no PsiCuidar')}&body=${encodeURIComponent(msg)}`;
+  const mail = `mailto:${p.email}?subject=${encodeURIComponent(S.clinic.name + ': valide seu cadastro no ' + SYS.system_name)}&body=${encodeURIComponent(msg)}`;
   modal(r.linked ? 'Paciente ligado à conta' : 'Link de validação pronto', String(html`
-    <p><b>${p.name}</b> ${r.linked ? 'já tinha conta no PsiCuidar e foi ligado ao seu consultório.' : 'foi cadastrado. Falta ele validar pelo link.'}</p>
+    <p><b>${p.name}</b> ${r.linked ? 'já tinha conta aqui e foi ligado ao seu consultório.' : 'foi cadastrado. Falta ele validar pelo link.'}</p>
     <div class="list">
       <div class="li"><span class="fi2">${icon('send')}</span><span class="grow"><span class="t">E-mail</span><span class="tiny ${r.email_sent ? 'ok-t' : 'warn-t'}">${r.email_sent ? 'enviado automaticamente para ' + p.email : 'envio automático ainda não configurado'}</span></span>${r.email_sent ? icon('check') : html`<a class="btn sm" href="${mail}">Enviar pelo meu e-mail</a>`}</div>
       <div class="li"><span class="fi2">${icon('wa')}</span><span class="grow"><span class="t">WhatsApp</span><span class="tiny muted">${fPhone(p.phone)}</span></span><a class="btn sm accent" target="_blank" rel="noopener" href="${waLink(p.phone, msg)}">Enviar pelo WhatsApp</a></div>
@@ -2034,7 +2053,7 @@ act('recPdf', async el => {
 
 /* ===== PsiCuidar · configurações do consultório e painel master ===== */
 async function refreshClinic() { S.clinic = await db.one('clinics', { eq: { id: S.clinic.id } }); applyBrand(S.clinic); Object.keys(PUB).forEach(k => delete PUB[k]); }
-const PRESETS = [['#2F3F8F', '#7B68B5', 'PsiCuidar'], ['#1F5F8B', '#6C8FBF', 'Azul sereno'], ['#5B4B8A', '#9A7FB8', 'Lavanda'], ['#2F6B5E', '#6E9F7F', 'Sálvia'], ['#7A4E6D', '#B07A98', 'Malva'], ['#8A5A3C', '#B98A5E', 'Terra'], ['#374151', '#6B7A99', 'Grafite']];
+const PRESETS = [['#2F3F8F', '#7B68B5', 'Padrão'], ['#1F5F8B', '#6C8FBF', 'Azul sereno'], ['#5B4B8A', '#9A7FB8', 'Lavanda'], ['#2F6B5E', '#6E9F7F', 'Sálvia'], ['#7A4E6D', '#B07A98', 'Malva'], ['#8A5A3C', '#B98A5E', 'Terra'], ['#374151', '#6B7A99', 'Grafite']];
 
 /* ---------- marca e página ---------- */
 route('/meu-consultorio', async () => {
@@ -2058,7 +2077,8 @@ route('/meu-consultorio', async () => {
       <label class="fl">Instagram<input class="in" name="instagram" value="${c.instagram || ''}" placeholder="@seuperfil"></label>
       <label class="fl">E-mail de contato<input class="in" name="email" type="email" value="${c.email || ''}"></label>
       <label class="fl">Endereço do link<div class="slugin"><span class="tiny">${location.host}/#/m/</span><input class="in" name="slug" required pattern="[a-z0-9][a-z0-9\\-]{2,40}" value="${c.slug}"></div></label>
-      <div class="formerr hidden span2"></div><button class="btn primary span2">Salvar</button></form></div>`;
+      <div class="formerr hidden span2"></div><button class="btn primary span2">Salvar</button></form></div>
+    <div class="card"><h2>Minha senha</h2><button class="btn" data-act="pwMine">${icon('lock')} Trocar minha senha</button></div>`;
 }, { need: 'staff' });
 act('upBrand', async el => {
   const f = await pickFile('image/png,image/jpeg,image/svg+xml,image/webp'); if (!checkFile(f, 5)) return;
@@ -2132,7 +2152,7 @@ route('/pagamentos', async () => {
       <label class="chk"><input type="checkbox" name="auto_cancel" ${c.auto_cancel ? 'checked' : ''}> Cancelar automaticamente quando o paciente não anexar os comprovantes até o prazo</label>
       <div class="termo"><b>Como o paciente vê:</b><ul>${payRules(c, 300).map(r => html`<li>${r.replace(/R\$\s?300,00/g, 'valor da sessão')}</li>`)}</ul>${c.pay_mode === 'nenhum' ? html`<p>Sem cobrança antecipada: a sessão já nasce confirmada.</p>` : ''}</div>
       <div class="formerr hidden"></div><button class="btn primary">Salvar regras</button></form></div>
-    <div class="card"><h2>Sala de vídeo reserva (opcional)</h2><p class="small muted">A sessão acontece na sala de vídeo do PsiCuidar. Se quiser, cadastre um link fixo seu (Google Meet, Zoom) como plano B: ele aparece na sala para você e o paciente.</p>
+    <div class="card"><h2>Sala de vídeo reserva (opcional)</h2><p class="small muted">A sessão acontece na sala de vídeo do sistema. Se quiser, cadastre um link fixo seu (Google Meet, Zoom) como plano B: ele aparece na sala para você e o paciente.</p>
       <form data-form="saveExt" class="row"><input class="in grow" name="external_room_url" type="url" value="${c.external_room_url || ''}" placeholder="https://meet.google.com/abc-defg-hij"><button class="btn">Salvar</button></form></div>`;
 }, { need: 'staff' });
 onForm('savePay', async d => {
@@ -2153,20 +2173,22 @@ route('/contrato', async () => {
 }, { need: 'staff' });
 onForm('saveContract', async d => { if (d.contract_text.trim().length < 200) throw new Error('O contrato está muito curto.'); await db.update('clinics', { id: S.clinic.id }, { contract_text: d.contract_text.trim(), contract_reviewed_at: new Date().toISOString() }); await refreshClinic(); toast('Contrato salvo.', 'ok'); router(); });
 
-/* ---------- painel master: contas e aprovação, nunca conteúdo clínico ---------- */
+/* ---------- administração (master): psicólogos, identidade, textos, acessos. Nunca conteúdo clínico ---------- */
 const CADASTRO_CFP = 'https://cadastro.cfp.org.br/';
+const ADM_ABAS = [['#/master', 'Psicólogos'], ['#/master/identidade', 'Identidade e cores'], ['#/master/textos', 'Textos e rodapé'], ['#/auditoria', 'Quem entrou'], ['#/master/alteracoes', 'Alterações'], ['#/master/conta', 'Minha conta']];
+const admHead = (on, extra = '') => html`<div class="pagehead"><h1>Administração</h1>${extra}</div><nav class="seg tabs" aria-label="Administração">${ADM_ABAS.map(([h, l]) => html`<a class="${h === on ? 'on' : ''}" href="${h}">${l}</a>`)}</nav>`;
+const PSI_SIT = { pendente: ['aguardando aprovação', 'warn'], recusado: ['recusado', 'bad'], ativo: ['ativo', 'ok'], suspenso: ['suspenso', 'bad'] };
+const psiSit = c => c.approval !== 'aprovado' ? c.approval : c.plan_status;
 route('/master', async (_, q) => {
   const [clinics, counts] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.rpc('master_counts').catch(() => [])]);
-  const cnt = id => counts.find(x => x.clinic_id === id) || { total: 0, done: 0 };
-  const f = q.get('f') || 'todos', sit = c => c.approval !== 'aprovado' ? c.approval : c.plan_status;
-  const shown = clinics.filter(c => f === 'todos' || sit(c) === f), n = s => clinics.filter(c => sit(c) === s).length;
-  const P = { pendente: ['aguardando aprovação', 'warn'], recusado: ['recusado', 'bad'], ativo: ['ativo', 'ok'], suspenso: ['suspenso', 'bad'] };
-  return html`<div class="pagehead"><h1>Painel master</h1><a class="btn" href="#/auditoria">${icon('shield')} Auditoria e Uso</a></div>
+  const cnt = id => counts.find(x => x.clinic_id === id) || { total: 0, done: 0 }, f = q.get('f') || 'todos';
+  const shown = clinics.filter(c => f === 'todos' || psiSit(c) === f), n = s => clinics.filter(c => psiSit(c) === s).length;
+  return html`${admHead('#/master', html`<button class="btn primary" data-act="mNew">${icon('plus')} Cadastrar psicólogo(a)</button>`)}
     <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="l">Psicólogos</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Aguardando aprovação</div><div class="v">${n('pendente')}</div></div><div class="card kpi"><div class="l">Ativos</div><div class="v">${n('ativo')}</div></div><div class="card kpi"><div class="l">Suspensos</div><div class="v">${n('suspenso')}</div></div></div>
     <div class="card"><div class="seg">${[['todos', 'Todos'], ['pendente', 'Pendentes'], ['ativo', 'Ativos'], ['suspenso', 'Suspensos'], ['recusado', 'Recusados']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
-      ${shown.length ? html`<div class="list">${shown.map(c => { const s = P[sit(c)], x = cnt(c.id); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.doctor_name}</span><span class="tiny muted">${c.council || 'CRP a preencher'} · ${c.specialty || 'abordagem não informada'}</span><span class="tiny muted">${c.email || ''} · ${fPhone(c.whatsapp)} · criado em ${fDate(c.created_at)} · ${x.total} sessões (${x.done} finalizadas)${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
-        <span class="pill ${s[1]}">${s[0]}</span>${c.approval !== 'aprovado' ? html`<a class="btn sm" href="${CADASTRO_CFP}" target="_blank" rel="noopener">${icon('ext')} Conferir CRP</a><button class="btn sm primary" data-act="mApprove" data-id="${c.id}">Aprovar</button>` : html`<a class="btn sm" href="#/m/${c.slug}" target="_blank">Página</a>`}${c.approval === 'pendente' ? html`<button class="btn sm" data-act="mReject" data-id="${c.id}">Recusar</button>` : ''}<button class="btn sm" data-act="mEdit" data-id="${c.id}">Gerenciar</button></div>`; })}</div>` : html`<p class="muted">Ninguém neste filtro.</p>`}</div>
-    <p class="tiny muted">O master cuida das contas: aprova, suspende e redefine senha de psicólogo. Prontuário, anotações, documentos e dados de pacientes ficam fora do seu alcance, por causa do sigilo profissional. A regra está no banco de dados, não só na tela.</p>`;
+      ${shown.length ? html`<div class="list">${shown.map(c => { const s = PSI_SIT[psiSit(c)], x = cnt(c.id); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.doctor_name}</span><span class="tiny muted">${c.council || 'CRP a preencher'} · ${c.specialty || 'abordagem não informada'}</span><span class="tiny muted">${c.email || ''} · ${fPhone(c.whatsapp)} · criado em ${fDate(c.created_at)} · ${x.total} sessões (${x.done} finalizadas)${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
+        <span class="pill ${s[1]}">${s[0]}</span>${c.approval !== 'aprovado' ? html`<button class="btn sm primary" data-act="mApprove" data-id="${c.id}">Aprovar</button>` : html`<a class="btn sm" href="#/m/${c.slug}" target="_blank">Página</a>`}${c.approval === 'pendente' ? html`<button class="btn sm" data-act="mReject" data-id="${c.id}">Recusar</button>` : ''}<a class="btn sm" href="#/master/psicologo/${c.id}">${icon('edit')} Editar</a></div>`; })}</div>` : html`<p class="muted">Ninguém neste filtro.</p>`}</div>
+    <p class="tiny muted">A administração cuida das contas e da aparência do sistema. Prontuário, anotações, documentos e dados de pacientes ficam fora do alcance dela, por causa do sigilo profissional.</p>`;
 }, { need: 'master' });
 /* o administrador registra o CRP de cada psicólogo(a); sem CRP válido ninguém é aprovado (o banco também confere) */
 function crpOf(v) { const c = String(v || '').replace(/\s+/g, '').toUpperCase().replace(/^CRP/, ''); if (!/^\d{2}\/\d{3,6}$/.test(c)) throw new Error('Informe o CRP com a região e o número, por exemplo 03/12345.'); return 'CRP ' + c; }
@@ -2183,19 +2205,109 @@ act('mReject', async el => {
   if (!await confirmBox(`Recusar o cadastro de ${c.doctor_name}? Dá para aprovar depois, se mudar de ideia.`, 'Recusar', true)) return;
   await db.update('clinics', { id: c.id }, { approval: 'recusado' }); toast('Cadastro recusado.', 'ok'); router();
 });
-act('mEdit', async el => {
-  const c = await db.one('clinics', { eq: { id: el.dataset.id } });
-  modal('Gerenciar · ' + c.doctor_name, String(html`<form data-form="mSave" class="stack"><input type="hidden" name="id" value="${c.id}">
-    <div class="grid g2"><label class="fl">Cadastro<select class="in" name="approval">${[['pendente', 'Aguardando aprovação'], ['aprovado', 'Aprovado'], ['recusado', 'Recusado']].map(([v, l]) => html`<option value="${v}" ${c.approval === v ? 'selected' : ''}>${l}</option>`)}</select></label>
-    <label class="fl">Situação<select class="in" name="plan_status">${['ativo', 'suspenso'].map(s => html`<option ${c.plan_status === s ? 'selected' : ''}>${s}</option>`)}</select></label></div>
-    <label class="fl">CRP<input class="in" name="council" placeholder="03/12345" value="${(c.council || '').replace(/^CRP\s*/, '')}"></label>
-    <label class="fl">Anotações internas<textarea class="in" name="master_notes" rows="2">${c.master_notes || ''}</textarea></label>
-    <div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>
-    <hr><button class="btn block" data-act="mPw" data-id="${c.id}">${icon('lock')} Redefinir senha</button>`));
-});
-onForm('mSave', async d => { await db.update('clinics', { id: d.id }, { approval: d.approval, plan_status: d.plan_status, council: d.council.trim() || d.approval === 'aprovado' ? crpOf(d.council) : null, master_notes: d.master_notes || null }); closeModal(); toast('Salvo.', 'ok'); router(); });
-act('mPw', async el => { const pw = await askText('Nova senha do(a) psicólogo(a)', 'Nova senha (mín. 8)', { value: 'Psi' + Math.random().toString(36).slice(2, 8) + '!', ok: 'Definir' }); if (!pw) return; await db.fn('conta', { action: 'definir_senha', clinic_id: el.dataset.id, password: pw }); modal('Senha definida', `<p>Nova senha: <code>${esc(pw)}</code></p><p class="small muted">Envie ao(à) psicólogo(a) por um canal seguro.</p>`); });
 
+/* ---------- editar psicólogo(a) ---------- */
+route('/master/psicologo/:id', async ({ id }) => {
+  const c = await db.one('clinics', { eq: { id } }); if (!c) return html`<div class="card">Cadastro não encontrado.</div>`;
+  const m = await db.one('clinic_members', { eq: { clinic_id: id, user_id: c.owner_id } }), s = PSI_SIT[psiSit(c)];
+  return html`<div class="pagehead"><div class="row"><a class="iconbtn" href="#/master" aria-label="Voltar">${icon('back')}</a><div><h1>${c.doctor_name}</h1><span class="pill ${s[1]}">${s[0]}</span></div></div><a class="btn" href="#/m/${c.slug}" target="_blank">${icon('ext')} Ver página</a></div>
+    <div class="card"><h2>Dados</h2><form data-form="mSave" class="grid g2 collapse"><input type="hidden" name="id" value="${c.id}">
+      <label class="fl">Nome do(a) psicólogo(a)<input class="in" name="doctor_name" required minlength="5" value="${c.doctor_name}"></label>
+      <label class="fl">Nome da clínica ou consultório<input class="in" name="name" required value="${c.name}"></label>
+      <label class="fl">CRP<input class="in" name="council" placeholder="03/12345" value="${(c.council || '').replace(/^CRP\s*/, '')}"></label>
+      <label class="fl">Abordagem e público<input class="in" name="specialty" value="${c.specialty || ''}"></label>
+      <label class="fl">WhatsApp<input class="in" name="whatsapp" inputmode="tel" value="${fPhone(c.whatsapp)}"></label>
+      <label class="fl">E-mail de contato (aparece na página)<input class="in" type="email" name="email" value="${c.email || ''}"></label>
+      <label class="fl">Cadastro<select class="in" name="approval">${[['pendente', 'Aguardando aprovação'], ['aprovado', 'Aprovado'], ['recusado', 'Recusado']].map(([v, l]) => html`<option value="${v}" ${c.approval === v ? 'selected' : ''}>${l}</option>`)}</select></label>
+      <label class="fl">Situação<select class="in" name="plan_status">${['ativo', 'suspenso'].map(x => html`<option ${c.plan_status === x ? 'selected' : ''}>${x}</option>`)}</select></label>
+      <label class="fl span2">Anotações internas (só a administração vê)<textarea class="in" name="master_notes" rows="2">${c.master_notes || ''}</textarea></label>
+      <p class="tiny muted span2"><a href="${CADASTRO_CFP}" target="_blank" rel="noopener">Conferir o CRP no cadastro do CFP</a></p>
+      <div class="formerr hidden span2"></div><button class="btn primary span2">Salvar dados</button></form></div>
+    <div class="grid g2 collapse">
+      <div class="card"><h2>Logomarca</h2><div class="brandprev">${c.logo_path ? html`<img src="${db.publicUrl(c.logo_path)}" alt="Logomarca">` : html`<span class="cmark big" style="background:${c.color_primary}">${initials(c.doctor_name)}</span>`}</div><div class="row"><button class="btn sm" data-act="mLogo" data-id="${c.id}">${icon('up')} Enviar logomarca</button>${c.logo_path ? html`<button class="btn sm ghost2" data-act="mLogoRm" data-id="${c.id}">Remover</button>` : ''}</div></div>
+      <div class="card"><h2>Cores</h2><div class="presets">${PRESETS.map(p => html`<button class="preset" data-act="mPreset" data-p="${p[0]}" data-a="${p[1]}" title="${p[2]}"><span style="background:${p[0]}"></span><span style="background:${p[1]}"></span></button>`)}</div>
+        <form data-form="mColors" class="row"><input type="hidden" name="id" value="${c.id}"><label class="fl">Principal<input type="color" name="color_primary" value="${c.color_primary}"></label><label class="fl">Destaque<input type="color" name="color_accent" value="${c.color_accent}"></label><button class="btn primary">Salvar cores</button></form></div></div>
+    <div class="card"><h2>Acesso</h2><p>E-mail de entrada: <b>${m?.email || 'não encontrado'}</b></p><div class="row"><button class="btn" data-act="mMail" data-id="${c.id}" data-mail="${m?.email || ''}">${icon('edit')} Trocar e-mail de entrada</button><button class="btn" data-act="mPw" data-id="${c.id}">${icon('lock')} Redefinir senha</button><button class="btn danger" data-act="mDel" data-id="${c.id}" data-nome="${c.doctor_name}">Excluir cadastro</button></div>
+      <p class="tiny muted">Só dá para excluir quem ainda não tem paciente, porque o prontuário precisa ser guardado pelo prazo legal. Para os outros, use “suspenso”.</p></div>`;
+}, { need: 'master', nav: 'master' });
+onForm('mSave', async d => { await db.update('clinics', { id: d.id }, { doctor_name: d.doctor_name.trim(), name: d.name.trim(), specialty: d.specialty.trim() || null, whatsapp: onlyDigits(d.whatsapp) || null, email: d.email.trim().toLowerCase() || null, approval: d.approval, plan_status: d.plan_status, council: d.council.trim() || d.approval === 'aprovado' ? crpOf(d.council) : null, master_notes: d.master_notes.trim() || null }); toast('Dados salvos.', 'ok'); router(); });
+onForm('mColors', async d => { await db.update('clinics', { id: d.id }, { color_primary: d.color_primary, color_accent: d.color_accent }); toast('Cores salvas.', 'ok'); router(); });
+act('mPreset', el => { const f = document.querySelector('[data-form=mColors],[data-form=sysSave]'); f.color_primary.value = el.dataset.p; f.color_accent.value = el.dataset.a; f.dispatchEvent(new Event('input', { bubbles: true })); });
+act('mLogo', async el => { const f = await pickFile('image/png,image/jpeg,image/svg+xml,image/webp'); if (!checkFile(f, 5)) return; const c = await db.one('clinics', { eq: { id: el.dataset.id } }), path = `${c.id}/logo-${Date.now()}.${fileExt(f)}`; await db.upload('marcas', path, f); await db.update('clinics', { id: c.id }, { logo_path: path }); if (c.logo_path) db.delFile('marcas', c.logo_path); toast('Logomarca atualizada.', 'ok'); router(); });
+act('mLogoRm', async el => { const c = await db.one('clinics', { eq: { id: el.dataset.id } }); await db.update('clinics', { id: c.id }, { logo_path: null }); db.delFile('marcas', c.logo_path); router(); });
+const novaSenha = () => { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint32Array(12))].map(n => a[n % a.length]).join(''); };
+const senhaModal = (t, mail, pw) => modal(t, String(html`<p>E-mail: <b>${mail}</b></p><p>Senha provisória: <code>${pw}</code></p><p class="small muted">Anote agora: ela não aparece de novo. Envie por um canal seguro e peça para trocar em “Marca e página”.</p><button class="btn" data-act="copy" data-text="${pw}">${icon('copy')} Copiar senha</button>`));
+act('mPw', async el => { if (!await confirmBox('Gerar uma senha nova? A atual deixa de funcionar.', 'Gerar senha')) return; const pw = novaSenha(), c = await db.one('clinics', { eq: { id: el.dataset.id } }), m = await db.one('clinic_members', { eq: { clinic_id: c.id, user_id: c.owner_id } }); await db.fn('conta', { action: 'definir_senha', clinic_id: c.id, password: pw }); senhaModal('Senha redefinida', m?.email || c.email, pw); });
+act('mMail', el => { modal('Trocar e-mail de entrada', String(html`<form data-form="mMailSave" class="stack"><input type="hidden" name="clinic_id" value="${el.dataset.id}"><p class="small muted">Atual: ${el.dataset.mail}. A senha continua a mesma.</p><label class="fl">Novo e-mail<input class="in" type="email" name="email" required></label><div class="formerr hidden"></div><button class="btn primary block">Trocar e-mail</button></form>`)); });
+onForm('mMailSave', async d => { await db.fn('conta', { action: 'master_email', ...d }); closeModal(); toast('E-mail trocado. Avise o(a) psicólogo(a).', 'ok'); router(); });
+act('mDel', async el => { if (!await confirmBox(`Excluir o cadastro de ${el.dataset.nome}? O acesso e a página são apagados e não dá para desfazer.`, 'Excluir de vez', true)) return; await db.fn('conta', { action: 'master_excluir', clinic_id: el.dataset.id }); toast('Cadastro excluído.', 'ok'); go('#/master'); });
+act('mNew', () => { modal('Cadastrar psicólogo(a)', String(html`<form data-form="mNewSave" class="grid g2 collapse">
+  <label class="fl">Nome completo<input class="in" name="doctor_name" required minlength="5"></label><label class="fl">CRP<input class="in" name="council" required placeholder="03/12345"></label>
+  <label class="fl">Nome da clínica (opcional)<input class="in" name="clinic_name"></label><label class="fl">Abordagem (opcional)<input class="in" name="specialty"></label>
+  <label class="fl">WhatsApp<input class="in" name="whatsapp" inputmode="tel"></label><label class="fl">E-mail de entrada<input class="in" type="email" name="email" required></label>
+  <p class="tiny muted span2">O cadastro já entra aprovado. O sistema gera uma senha provisória para você enviar.</p><div class="formerr hidden span2"></div><button class="btn primary span2">Cadastrar</button></form>`), { wide: true }); });
+onForm('mNewSave', async d => { const pw = novaSenha(); await db.fn('conta', { action: 'master_criar', ...d, council: crpOf(d.council), password: pw }); closeModal(); await router(); senhaModal('Psicólogo(a) cadastrado(a)', d.email.trim().toLowerCase(), pw); });
+
+/* ---------- identidade e textos do sistema ---------- */
+const sysRow = () => db.one('platform_settings', { eq: { id: 1 } });
+const contraste = h => { const l = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return 1.05 / (.2126 * l[0] + .7152 * l[1] + .0722 * l[2] + .05); };
+const sysPreview = s => html`<div class="sysprev" style="--brand:${s.color_primary};--accent:${s.color_accent};--navy:${shade(s.color_primary, -0.32)}"><div class="sp-top">${sysLogo('brandlogo', s)}<span class="sp"></span><span class="btn sm">Entrar</span></div><div class="sp-hero"><b>${s.hero_title}</b><p>${s.hero_text}</p><span class="btn primary sm">Criar meu consultório</span> <span class="btn sm accent">Destaque</span></div><div class="foot">${sysFooter(s)}</div></div>
+  ${contraste(s.color_primary) < 4.5 || contraste(s.color_accent) < 3 ? html`<p class="warnbox small">As letras brancas ficam difíceis de ler nessa cor. Prefira um tom mais escuro.</p>` : ''}`;
+const sysFromForm = f => { const o = { ...S.sysDraft }; for (const e of f.elements) if (e.name) o[e.name] = e.type === 'checkbox' ? e.checked : e.value; return o; };
+document.addEventListener('input', e => { const f = e.target.closest?.('[data-form=sysSave]'); if (f) document.getElementById('sysPrev').innerHTML = String(sysPreview(sysFromForm(f))); });
+const sysPage = (aba, fields) => async () => {
+  const s = S.sysDraft = await sysRow();
+  return html`${admHead('#/master/' + aba)}<div class="grid g2 collapse admgrid"><div class="card"><form data-form="sysSave" class="stack">${fields(s)}<div class="formerr hidden"></div><div class="row"><button class="btn primary">Salvar</button><button type="button" class="btn" data-act="sysReset" data-aba="${aba}">Voltar ao padrão</button></div></form></div>
+    <div class="card"><h2>Como vai ficar</h2><div id="sysPrev">${sysPreview(s)}</div><p class="tiny muted">Depois de salvar, as páginas já abertas mostram a mudança ao recarregar.</p></div></div>`;
+};
+const sysImg = (s, k, l, h) => html`<div class="sysimg"><b class="small">${l}</b><div class="brandprev">${s[k] ? html`<img src="${db.publicUrl(s[k])}" alt="">` : k === 'icon_path' ? html`<img src="/icon.svg" alt="">` : sysLogo('brandlogo', s)}</div><div class="row"><button type="button" class="btn sm" data-act="sysUp" data-k="${k}">${icon('up')} Enviar</button>${s[k] ? html`<button type="button" class="btn sm ghost2" data-act="sysRm" data-k="${k}">Remover</button>` : ''}</div><p class="tiny muted">${h}</p></div>`;
+route('/master/identidade', sysPage('identidade', s => html`<h2>Identidade do sistema</h2>
+  <label class="fl">Nome do sistema ou da clínica<input class="in" name="system_name" required minlength="2" maxlength="40" value="${s.system_name}"></label>
+  <label class="fl">Slogan<input class="in" name="slogan" maxlength="120" value="${s.slogan}"></label>
+  <label class="fl">E-mail de contato e suporte<input class="in" type="email" name="contact_email" required maxlength="120" value="${s.contact_email}"></label>
+  <label class="fl">WhatsApp de suporte (opcional)<input class="in" name="support_whatsapp" inputmode="tel" value="${fPhone(s.support_whatsapp)}"></label>
+  <h3 class="sub">Cores</h3><div class="presets">${PRESETS.map(p => html`<button type="button" class="preset" data-act="mPreset" data-p="${p[0]}" data-a="${p[1]}" title="${p[2]}"><span style="background:${p[0]}"></span><span style="background:${p[1]}"></span></button>`)}</div>
+  <div class="row"><label class="fl">Cor principal<input type="color" name="color_primary" value="${s.color_primary}"></label><label class="fl">Cor de destaque<input type="color" name="color_accent" value="${s.color_accent}"></label></div>
+  <p class="tiny muted">Os consultórios que usam as cores padrão mudam junto. Quem escolheu cores próprias continua com elas.</p>
+  <h3 class="sub">Imagens</h3><div class="grid g2">${sysImg(s, 'logo_path', 'Logomarca', 'PNG ou SVG com fundo transparente, até 2 MB.')}${sysImg(s, 'icon_path', 'Ícone', 'Quadrado. Aparece na aba do navegador.')}</div>`), { need: 'master', nav: 'master' });
+route('/master/textos', sysPage('textos', s => html`<h2>Página inicial</h2>
+  <label class="fl">Frase principal<textarea class="in" name="hero_title" rows="2" required minlength="5" maxlength="120">${s.hero_title}</textarea></label>
+  <label class="fl">Texto de apoio<textarea class="in" name="hero_text" rows="3" maxlength="300">${s.hero_text}</textarea></label>
+  <h2>Rodapé</h2>
+  <label class="fl">Criação<input class="in" name="footer_creation" maxlength="160" value="${s.footer_creation}"></label>
+  <label class="fl">Ideia<input class="in" name="footer_idea" maxlength="160" value="${s.footer_idea}"></label>
+  <label class="fl">Texto livre (opcional)<input class="in" name="footer_text" maxlength="200" value="${s.footer_text}"></label>
+  <div class="stack tight">${[['show_slogan', 'Mostrar o slogan'], ['show_creation', 'Mostrar a criação'], ['show_idea', 'Mostrar a ideia'], ['show_contact', 'Mostrar e-mail e WhatsApp de contato']].map(([k, l]) => html`<label class="chk"><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''}> ${l}</label>`)}</div>
+  <p class="tiny muted">Os links de Privacidade e Termos e os telefones 188 e 192 ficam sempre visíveis.</p>`), { need: 'master', nav: 'master' });
+async function sysApply(patch) { const r = await db.update('platform_settings', { id: 1 }, patch); if (!r) throw new Error('Não foi possível salvar.'); Object.assign(SYS, r); if (S.member) await refreshClinic(); else applyBrand(null); sysHead(); return r; }
+function sysHead() { document.title = SYS.system_name + (SYS.slogan ? ' · ' + SYS.slogan : ''); document.querySelector('link[rel=icon]')?.setAttribute('href', sysIcon()); }
+document.addEventListener('submit', e => { if (e.target.dataset?.form === 'sysSave') S.sysForm = sysFromForm(e.target); }, true);
+onForm('sysSave', async () => {
+  const f = { ...S.sysForm }; for (const k of ['id', 'updated_at', 'logo_path', 'icon_path']) delete f[k];
+  for (const k in f) if (typeof f[k] === 'string') f[k] = f[k].trim();
+  f.support_whatsapp = onlyDigits(f.support_whatsapp) || null; if (f.support_whatsapp && (f.support_whatsapp.length < 10 || f.support_whatsapp.length > 13)) throw new Error('Confira o WhatsApp: informe o DDD e o número.');
+  await sysApply(f); toast('Salvo. Já está valendo.', 'ok'); router();
+});
+act('sysReset', async el => { const K = el.dataset.aba === 'identidade' ? ['system_name', 'slogan', 'contact_email', 'support_whatsapp', 'color_primary', 'color_accent', 'logo_path', 'icon_path'] : ['hero_title', 'hero_text', 'footer_creation', 'footer_idea', 'footer_text', 'show_slogan', 'show_creation', 'show_idea', 'show_contact']; if (!await confirmBox('Voltar esta aba ao padrão original?', 'Voltar ao padrão')) return; await sysApply(Object.fromEntries(K.map(k => [k, SYS_PADRAO[k]]))); toast('Padrão restaurado.', 'ok'); router(); });
+act('sysUp', async el => { const k = el.dataset.k, f = await pickFile('image/png,image/jpeg,image/svg+xml,image/webp'); if (!checkFile(f, 2)) return; const old = (await sysRow())[k], path = `plataforma/${k === 'logo_path' ? 'logo' : 'icone'}-${Date.now()}.${fileExt(f)}`; await db.upload('marcas', path, f); await sysApply({ [k]: path }); if (old) db.delFile('marcas', old); toast('Imagem atualizada.', 'ok'); router(); });
+act('sysRm', async el => { const k = el.dataset.k, old = (await sysRow())[k]; await sysApply({ [k]: null }); if (old) db.delFile('marcas', old); router(); });
+
+/* ---------- histórico de alterações ---------- */
+const CAMPO = { system_name: 'nome do sistema', slogan: 'slogan', hero_title: 'frase principal', hero_text: 'texto de apoio', color_primary: 'cor principal', color_accent: 'cor de destaque', logo_path: 'logomarca', icon_path: 'ícone', contact_email: 'e-mail de contato', support_whatsapp: 'WhatsApp de suporte', footer_creation: 'criação (rodapé)', footer_idea: 'ideia (rodapé)', footer_text: 'texto do rodapé', show_slogan: 'exibição do slogan', show_creation: 'exibição da criação', show_idea: 'exibição da ideia', show_contact: 'exibição do contato', doctor_name: 'nome', name: 'nome da clínica', council: 'CRP', specialty: 'abordagem', whatsapp: 'WhatsApp', email: 'e-mail de contato', plan_status: 'situação', master_notes: 'anotações internas' };
+const ALT = { identidade_alterada: 'Identidade do sistema', cadastro_editado: 'Cadastro editado', email_alterado: 'E-mail de entrada trocado', cadastro_excluido: 'Cadastro excluído', psicologo_criado: 'Psicólogo(a) cadastrado(a)', senha_redefinida: 'Senha redefinida', cadastro_aprovado: 'Cadastro aprovado', cadastro_recusado: 'Cadastro recusado' };
+route('/master/alteracoes', async () => {
+  const l = await db.rpc('master_alteracoes');
+  return html`${admHead('#/master/alteracoes')}<div class="card"><h2>Últimas alterações</h2>${l.length ? html`<div class="list">${l.map(a => html`<div class="li"><span class="grow"><span class="t">${ALT[a.tipo] || a.tipo}${a.alvo ? ' · ' + a.alvo : ''}</span><span class="tiny muted">${a.campos ? a.campos.split(',').map(c => CAMPO[c] || c).join(', ') + ' · ' : ''}por ${a.quem || 'sistema'}</span></span><span class="tiny muted">${fDT(a.criado_em)}</span></div>`)}</div>` : html`<p class="muted small">Nenhuma alteração ainda.</p>`}</div>`;
+}, { need: 'master', nav: 'master' });
+
+/* ---------- minha conta ---------- */
+route('/master/conta', async () => html`${admHead('#/master/conta')}<div class="card"><h2>Conta da administração</h2><p>E-mail: <b>${S.user.email}</b></p><button class="btn primary" data-act="pwMine">${icon('lock')} Trocar minha senha</button><p class="tiny muted">O e-mail da administração é fixo por segurança. O e-mail de contato que aparece no site você muda em Identidade e cores.</p></div>`, { need: 'master', nav: 'master' });
+act('pwMine', () => { modal('Trocar minha senha', String(html`<form data-form="pwMineSave" class="stack"><label class="fl">Senha atual<input class="in" type="password" name="atual" required autocomplete="current-password"></label><label class="fl">Senha nova (mín. 8 caracteres)<input class="in" type="password" name="nova" required minlength="8" autocomplete="new-password"></label><label class="fl">Repita a senha nova<input class="in" type="password" name="nova2" required minlength="8" autocomplete="new-password"></label><div class="formerr hidden"></div><button class="btn primary block">Trocar senha</button></form>`)); });
+onForm('pwMineSave', async d => {
+  if (d.nova !== d.nova2) throw new Error('As senhas novas não são iguais.'); if (d.nova === d.atual) throw new Error('Escolha uma senha diferente da atual.');
+  let s; try { s = await db.req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: S.user.email, password: d.atual } }); } catch (e) { throw new Error(e.net ? e.message : 'A senha atual não confere.'); }
+  Auth.save(s); await db.req('/auth/v1/user', { method: 'PUT', body: { password: d.nova } }); closeModal(); toast('Senha trocada.', 'ok');
+});
 
 /* ===== PsiCuidar · Auditoria e Uso (só o master) =====
    Quem entrou, quem tentou e não conseguiu, cadastros e uso dos psicólogos.
@@ -2209,6 +2321,8 @@ const AUD_TIPO = {
   tela_visitada: 'Tela visitada', consulta_marcada: 'Sessão marcada',
   consulta_cancelada: 'Sessão cancelada', link_compartilhado: 'Link compartilhado',
   link_gerado: 'Link gerado',
+  identidade_alterada: 'Identidade alterada', cadastro_editado: 'Cadastro editado', email_alterado: 'E-mail trocado',
+  cadastro_excluido: 'Cadastro excluído', psicologo_criado: 'Psicólogo(a) cadastrado(a)', senha_redefinida: 'Senha redefinida',
 };
 const AUD_MOTIVO = {
   credenciais: 'e-mail ou senha incorretos', aguardando_aprovacao: 'aguardando aprovação',
@@ -2225,18 +2339,18 @@ route('/auditoria', async (_, q) => {
   try {
     r = await db.rpc('auditoria_resumo', { p_dias: dias });
   } catch (e) {
-    return html`<div class="pagehead"><h1>Auditoria e Uso</h1><a class="btn" href="#/master">Painel master</a></div>
+    return html`${admHead('#/auditoria')}
       <div class="card"><h2>Registro ainda não ligado no banco</h2>
         <p>Para começar a registrar acessos e uso, falta aplicar a migração
         <code>supabase/migrations/002_auditoria_uso.sql</code> no Supabase do PsiCuidar
-        (projeto medconecta → SQL Editor → colar o arquivo inteiro → Run).
+        (projeto psicuidar → SQL Editor → colar o arquivo inteiro → Run).
         Ela é aditiva e pode ser rodada de novo sem efeito colateral.</p>
         <p class="small muted">Enquanto isso, o sistema funciona normalmente e nenhum evento é gravado.
         Erro devolvido pelo banco: <code>${e.message}</code></p></div>`;
   }
   const t = r.totais || {};
   const kpi = (l, v) => html`<div class="card kpi"><div class="l">${l}</div><div class="v">${v ?? 0}</div></div>`;
-  return html`<div class="pagehead"><h1>Auditoria e Uso</h1><a class="btn" href="#/master">Painel master</a></div>
+  return html`${admHead('#/auditoria')}
     ${seg}
     ${(r.avisos || []).length ? html`<div class="banner bad">Parte do resumo não carregou: ${r.avisos.map(a => `${a.bloco} (${a.erro})`).join(' · ')}</div>` : ''}
     <div class="grid g4" style="margin-bottom:14px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
@@ -2269,6 +2383,7 @@ route('/auditoria', async (_, q) => {
     <div class="card"><h2>Guardado por quanto tempo</h2>
       <p class="small muted">Os eventos ficam guardados por cerca de 180 dias, só com metadado
       (quem, o quê, quando): sem senha, sem token e sem nome, telefone ou qualquer dado de paciente.
+      Entradas de pacientes aparecem só como “(paciente)”, sem nome, por sigilo.
       A limpeza dos eventos antigos é manual, por este botão.</p>
       <button class="btn" data-act="audLimpar">Limpar eventos com mais de 180 dias</button></div>`;
 }, { need: 'master' });
@@ -2536,7 +2651,7 @@ route('/testar-sala', async () => {
     </div>
     <div class="card hi"><h2>${icon('video')} Chamada de teste com outra pessoa</h2>
       <p class="small">Abra a sala de teste aqui e o link do convidado em outro aparelho (celular, outro computador ou outra pessoa). Testa a conexão real: vídeo dos dois lados, áudio, chat e compartilhamento de tela. Não cria sessão.</p>
-      <label class="fl">Link do convidado<div class="row"><input class="in grow" readonly value="${base}" onclick="this.select()"><button class="btn sm" data-act="copy" data-text="${base}">${icon('copy')} Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Sala de teste PsiCuidar: ' + base)}">WhatsApp</a></div></label>
+      <label class="fl">Link do convidado<div class="row"><input class="in grow" readonly value="${base}" onclick="this.select()"><button class="btn sm" data-act="copy" data-text="${base}">${icon('copy')} Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Sala de teste ' + SYS.system_name + ': ' + base)}">WhatsApp</a></div></label>
       <div class="row" style="margin-top:12px"><a class="btn primary" href="#/sala-teste/${tok}?p=m">${icon('video')} Entrar na sala de teste</a></div></div>`;
 }, { need: 'staff' });
 
@@ -2634,7 +2749,7 @@ act('mtScreen', async () => {
 route('/sala-teste/:tok', async ({ tok }, q) => {
   if (!/^[0-9a-f-]{36}$/i.test(tok)) return html`<div class="room-msg"><h2>Link de teste inválido</h2><a class="btn" href="#/">Voltar</a></div>`;
   const host = q.get('p') === 'm';
-  const c = (isStaff() && S.clinic) || { doctor_name: 'PsiCuidar' };
+  const c = (isStaff() && S.clinic) || { doctor_name: SYS.system_name };
   if (isStaff()) applyBrand(S.clinic);
   const a = { id: 'teste', room_token: tok };
   after(async () => { ROOM = new Room(a, host, c); ROOM.test = true; try { await ROOM.media(); } catch (e) { document.getElementById('rLobbyErr').textContent = 'Não conseguimos acessar câmera/microfone: ' + mtErr(e); } });
