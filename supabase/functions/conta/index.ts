@@ -1,0 +1,233 @@
+// PsiCuidar — contas: cadastro de psicólogo(a) e paciente, cadastro de paciente pela equipe com link de validação, e troca de senha.
+import { createClient } from "npm:@supabase/supabase-js@2";
+const URL = Deno.env.get("SUPABASE_URL")!, SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const admin = createClient(URL, SR, { auth: { persistSession: false } });
+const CONTRATO = `CONTRATO DE ATENDIMENTO PSICOLÓGICO ON-LINE
+
+1. Quem atende
+{{psicologo}}, psicólogo(a), {{crp}}. Você pode conferir o registro no cadastro público do Conselho Federal de Psicologia.
+
+2. Como funciona
+As sessões são por videochamada, no dia e horário combinados, com a duração informada no agendamento. O trabalho segue o Código de Ética Profissional do Psicólogo e a Resolução CFP nº 9/2024. O(a) psicólogo(a) avalia se o formato on-line é adequado ao seu caso e, se não for, indica atendimento presencial.
+
+3. Sigilo e tecnologia
+O que você conta é sigiloso, com as exceções previstas no Código de Ética, sempre limitadas ao estritamente necessário. As sessões acontecem na sala de vídeo do PsiCuidar, com transmissão criptografada, e não são gravadas por nenhuma das partes. O prontuário fica em sistema com acesso exclusivo do(a) psicólogo(a).
+
+4. O que você precisa garantir
+Um lugar reservado, boa conexão e, se possível, fones de ouvido. Avise se mais alguém estiver no ambiente ou se você for fazer a sessão de outra cidade.
+
+5. Se a conexão cair
+Tente entrar de novo pelo mesmo link. Se não der certo em 10 minutos, o(a) psicólogo(a) entra em contato pelo WhatsApp cadastrado para combinar como seguir.
+
+6. Urgências
+Este atendimento não é um serviço de emergência. Em risco imediato, ligue para o SAMU (192). O CVV (188) atende 24 horas, de graça. Em situação de risco, o(a) psicólogo(a) pode acionar o contato de emergência que você cadastrou e a rede de atendimento da sua cidade.
+
+7. Valores, faltas e remarcações
+O valor e as regras de pagamento aparecem no agendamento. Para cancelar ou remarcar, avise com antecedência pelo sistema ou pelo WhatsApp.
+
+8. Seus direitos
+Você pode fazer perguntas, pedir cópia do seu prontuário e encerrar o acompanhamento quando quiser. Seus dados são tratados conforme a LGPD (Lei nº 13.709/2018), só para o seu atendimento e para as obrigações legais de guarda.
+
+9. Crianças e adolescentes
+O atendimento de menores de 18 anos depende da autorização de pelo menos um responsável legal, que aceita este contrato.
+
+10. Foro
+Fica eleito o foro da jurisdição em que o(a) psicólogo(a) tem a inscrição profissional principal.`;
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+const fail = (m: string, s = 400) => out({ error: m }, s);
+const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+const slugify = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^(dra?|dr)\.?\s+/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "psicologia";
+
+async function createUser(email: string, password: string, name: string) {
+  if (!emailOk(email)) throw new Error("E-mail inválido.");
+  if (!password || password.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres.");
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } });
+  if (error) {
+    if (/already|registered|exists/i.test(error.message)) throw new Error("Este e-mail já tem conta no PsiCuidar. Use \"Entrar\" (ou \"Esqueci a senha\").");
+    throw new Error(error.message);
+  }
+  return data.user!;
+}
+
+const SITE = Deno.env.get("SITE_URL") || "";
+const esc = (t: string) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const maskEmail = (e: string) => e.replace(/^(.{2}).*(@.*)$/, "$1•••$2");
+const randPw = () => crypto.randomUUID() + "Aa1!";
+
+async function sendEmail(to: string, name: string, subject: string, html: string): Promise<boolean> {
+  const key = Deno.env.get("BREVO_API_KEY"), from = Deno.env.get("BREVO_SENDER");
+  if (!key || !from) return false;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": key, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: "PsiCuidar", email: from }, to: [{ email: to, name }], subject, htmlContent: html }),
+  });
+  if (!r.ok) console.error("brevo", r.status, await r.text());
+  return r.ok;
+}
+function inviteHtml(c: any, name: string, link: string) {
+  const cor = /^#[0-9a-f]{6}$/i.test(c.color_primary || "") ? c.color_primary : "#2F3F8F";
+  return `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#141a33">
+  <h2 style="color:${cor}">${esc(c.name)}</h2>
+  <p>Olá, ${esc(name.split(" ")[0])}!</p>
+  <p>O consultório <b>${esc(c.name)}</b>${c.doctor_name ? ` (${esc(c.doctor_name)})` : ""} fez o seu cadastro para atendimento online.</p>
+  <p>Para confirmar seus dados e criar sua senha de acesso, toque no botão:</p>
+  <p style="text-align:center;margin:28px 0"><a href="${link}" style="background:${cor};color:#fff;padding:14px 26px;border-radius:10px;text-decoration:none;font-weight:bold">Validar meu cadastro</a></p>
+  <p style="font-size:13px;color:#555">Se o botão não abrir, copie este endereço no navegador:<br>${link}</p>
+  <p style="font-size:13px;color:#555">O link vale por 7 dias. Se você não reconhece este cadastro, ignore este e-mail.</p>
+  <hr style="border:0;border-top:1px solid #e2e9ef"><p style="font-size:12px;color:#7b879c">PsiCuidar</p></div>`;
+}
+async function makeInvite(clinic: any, patient: any, userId: string, by: string | null) {
+  await admin.from("patient_invites").update({ used_at: new Date().toISOString() }).eq("patient_id", patient.id).is("used_at", null);
+  const { data: inv, error } = await admin.from("patient_invites").insert({ clinic_id: clinic.id, patient_id: patient.id, user_id: userId, created_by: by }).select("token").single();
+  if (error) throw new Error(error.message);
+  const link = `${SITE}/#/ativar/${inv.token}`;
+  const sent = patient.email ? await sendEmail(patient.email, patient.name, `${clinic.name}: valide seu cadastro no PsiCuidar`, inviteHtml(clinic, patient.name, link)) : false;
+  if (sent) await admin.from("patient_invites").update({ email_sent: true }).eq("token", inv.token);
+  return { link, email_sent: sent };
+}
+
+async function clinicIsApproved(clinicId: string) {
+  const { data: c } = await admin.from("clinics").select("approval").eq("id", clinicId).maybeSingle();
+  return c?.approval === "aprovado";
+}
+async function staffOf(req: Request, clinicId: string) {
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: me } = await admin.auth.getUser(jwt);
+  if (!me?.user) return null;
+  const staff = (await admin.from("clinic_members").select("user_id").eq("clinic_id", clinicId).eq("user_id", me.user.id).maybeSingle()).data;
+  return staff && await clinicIsApproved(clinicId) ? me.user : null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return fail("Método não permitido", 405);
+  let b: any; try { b = await req.json(); } catch { return fail("Dados inválidos."); }
+  const email = String(b.email || "").trim().toLowerCase(), dig = (v: unknown) => String(v || "").replace(/\D/g, "");
+  try {
+    if (b.action === "signup_paciente") {
+      const name = String(b.name || "").trim();
+      if (name.length < 5) return fail("Informe o nome completo.");
+      await createUser(email, String(b.password || ""), name);
+      return out({ ok: true });
+    }
+    if (b.action === "signup_medico") {
+      const doctor = String(b.doctor_name || "").trim();
+      if (doctor.length < 5) return fail("Informe seu nome completo.");
+      const crp = String(b.council || "").replace(/\s+/g, "").toUpperCase().replace(/^CRP/, "");
+      if (!/^\d{2}\/\d{3,6}$/.test(crp)) return fail("Informe o CRP com a região e o número, por exemplo 03/12345.");
+      const user = await createUser(email, String(b.password || ""), doctor);
+      let base = slugify(doctor), slug = base, n = 1;
+      if (base.length < 3) base = slug = base + "-psi";
+      while ((await admin.from("clinics").select("id").eq("slug", slug).maybeSingle()).data) slug = `${base}-${++n}`;
+      const { data: c, error } = await admin.from("clinics").insert({
+        slug, name: String(b.clinic_name || "").trim() || doctor, doctor_name: doctor, council: "CRP " + crp, contract_text: CONTRATO,
+        specialty: String(b.specialty || "").trim() || null, whatsapp: String(b.whatsapp || "").replace(/\D/g, "") || null, email, owner_id: user.id,
+      }).select().single();
+      if (error) { await admin.auth.admin.deleteUser(user.id); throw new Error(error.message); }
+      await admin.from("clinic_members").insert({ clinic_id: c.id, user_id: user.id, role: "psicologo", name: doctor, email });
+      const av = [];
+      for (let d = 1; d <= 5; d++) av.push({ clinic_id: c.id, weekday: d, start_time: "08:00", end_time: "12:00" }, { clinic_id: c.id, weekday: d, start_time: "14:00", end_time: "18:00" });
+      await admin.from("availability").insert(av);
+      await admin.from("consult_types").insert([
+        { clinic_id: c.id, name: "Primeira sessão", duration_min: 50, price: 0, sort: 1, active: false, description: "Para a gente se conhecer e entender o que você busca." },
+        { clinic_id: c.id, name: "Psicoterapia individual", duration_min: 50, price: 0, sort: 2, active: false, description: "Sessão por vídeo." },
+      ]);
+      return out({ ok: true, slug });
+    }
+    if (b.action === "definir_senha") {
+      const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      const { data: me } = await admin.auth.getUser(jwt);
+      if (!me?.user) return fail("Entre na sua conta.", 401);
+      const pw = String(b.password || "");
+      if (pw.length < 8) return fail("A senha precisa ter pelo menos 8 caracteres.");
+      const isMaster = !!(await admin.from("platform_admins").select("email").eq("email", (me.user.email || "").toLowerCase()).maybeSingle()).data;
+      let target: string | null = null;
+      if (b.patient_id) {
+        const { data: p } = await admin.from("patients").select("user_id, clinic_id").eq("id", b.patient_id).maybeSingle();
+        if (!p?.user_id) return fail("Este paciente ainda não tem conta de acesso.");
+        const staff = (await admin.from("clinic_members").select("user_id").eq("clinic_id", p.clinic_id).eq("user_id", me.user.id).maybeSingle()).data;
+        if (!(staff && await clinicIsApproved(p.clinic_id))) return fail("Sem permissão.", 403);
+        target = p.user_id;
+      } else if (b.clinic_id && isMaster) {
+        const { data: c } = await admin.from("clinics").select("owner_id").eq("id", b.clinic_id).maybeSingle();
+        target = c?.owner_id || null;
+      } else return fail("Sem permissão.", 403);
+      if (!target) return fail("Conta não encontrada.");
+      const { error } = await admin.auth.admin.updateUserById(target, { password: pw });
+      if (error) throw new Error(error.message);
+      return out({ ok: true });
+    }
+    if (b.action === "criar_paciente") {
+      const clinicId = String(b.clinic_id || "");
+      const me = await staffOf(req, clinicId);
+      if (!me) return fail("Sem permissão.", 403);
+      const name = String(b.name || "").trim(), cpf = String(b.cpf || "").replace(/\D/g, ""), phone = String(b.phone || "").replace(/\D/g, "");
+      if (name.length < 5 || !name.includes(" ")) return fail("Informe o nome completo.");
+      if (cpf.length !== 11) return fail("CPF inválido.");
+      if (!b.birth_date) return fail("Informe a data de nascimento.");
+      if (phone.length < 10) return fail("Informe o celular com DDD.");
+      if (!emailOk(email)) return fail("E-mail inválido.");
+      const minor = new Date(b.birth_date) > new Date(new Date().setFullYear(new Date().getFullYear() - 18));
+      if (minor && (!String(b.guardian_name || "").trim().includes(" ") || dig(b.guardian_cpf).length !== 11)) return fail("Paciente menor de 18 anos: informe nome e CPF do responsável legal.");
+      const extra = { social_name: b.social_name || null, emergency_name: b.emergency_name || null, emergency_phone: dig(b.emergency_phone) || null, session_city: b.session_city || null, guardian_name: minor ? b.guardian_name : null, guardian_cpf: minor ? dig(b.guardian_cpf) : null, guardian_phone: minor ? dig(b.guardian_phone) || null : null };
+      const dupe = (await admin.from("patients").select("id").eq("clinic_id", clinicId).eq("cpf", cpf).maybeSingle()).data;
+      if (dupe) return fail("Já existe um paciente com esse CPF neste consultório.");
+      const { data: clinic } = await admin.from("clinics").select("*").eq("id", clinicId).single();
+      let userId: string | null = (await admin.rpc("user_id_by_email", { p_email: email })).data || null;
+      let linked = false;
+      if (userId) {
+        linked = true;
+        const already = (await admin.from("patients").select("id").eq("clinic_id", clinicId).eq("user_id", userId).maybeSingle()).data;
+        if (already) return fail("Esse e-mail já é de um paciente deste consultório.");
+      } else userId = (await createUser(email, randPw(), name)).id;
+      const { data: p, error } = await admin.from("patients").insert({ clinic_id: clinicId, user_id: userId, name, cpf, birth_date: b.birth_date, phone, email, ...extra, validated_at: linked ? new Date().toISOString() : null }).select("*").single();
+      if (error) { if (!linked && userId) await admin.auth.admin.deleteUser(userId); throw new Error(error.message); }
+      if (linked) {
+        const link = `${SITE}/#/m/${clinic.slug}/entrar`;
+        const sent = await sendEmail(email, name, `${clinic.name}: seu acesso no PsiCuidar`, `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>${esc(clinic.name)}</h2><p>Olá, ${esc(name.split(" ")[0])}! O consultório ${esc(clinic.name)} adicionou você aos pacientes dele. Entre com o e-mail e a senha que você já usa no PsiCuidar:</p><p><a href="${link}">${link}</a></p></div>`);
+        return out({ ok: true, patient_id: p.id, linked, link, email_sent: sent });
+      }
+      const inv = await makeInvite(clinic, p, userId!, me.id);
+      return out({ ok: true, patient_id: p.id, linked, ...inv });
+    }
+    if (b.action === "reenviar_convite") {
+      const { data: p } = await admin.from("patients").select("*").eq("id", b.patient_id).maybeSingle();
+      if (!p) return fail("Paciente não encontrado.");
+      const me = await staffOf(req, p.clinic_id);
+      if (!me) return fail("Sem permissão.", 403);
+      if (p.validated_at) return fail("Este paciente já validou o cadastro.");
+      if (!p.email || !emailOk(p.email)) return fail("Cadastre um e-mail válido na ficha do paciente antes.");
+      let userId = p.user_id;
+      if (!userId) {
+        userId = (await admin.rpc("user_id_by_email", { p_email: p.email })).data || (await createUser(p.email, randPw(), p.name)).id;
+        await admin.from("patients").update({ user_id: userId }).eq("id", p.id);
+      }
+      const { data: clinic } = await admin.from("clinics").select("*").eq("id", p.clinic_id).single();
+      return out({ ok: true, ...(await makeInvite(clinic, p, userId, me.id)) });
+    }
+    if (b.action === "ver_convite" || b.action === "ativar") {
+      const token = String(b.token || "");
+      if (!/^[0-9a-f-]{36}$/i.test(token)) return fail("Link inválido.");
+      const { data: inv } = await admin.from("patient_invites").select("*").eq("token", token).maybeSingle();
+      if (!inv) return fail("Link inválido. Peça ao consultório para reenviar.");
+      const { data: clinic } = await admin.from("clinics").select("name, doctor_name, council, slug, logo_path, color_primary, color_accent").eq("id", inv.clinic_id).single();
+      const { data: p } = await admin.from("patients").select("id, name, email, validated_at").eq("id", inv.patient_id).single();
+      const expired = new Date(inv.expires_at) < new Date();
+      if (b.action === "ver_convite") return out({ ok: true, clinic, name: p.name.split(" ")[0], email: maskEmail(p.email || ""), validated: !!p.validated_at, used: !!inv.used_at, expired });
+      if (p.validated_at) return fail("Este cadastro já foi validado. É só entrar com seu e-mail e senha.");
+      if (inv.used_at) return fail("Este link foi substituído por um mais novo. Use o último link que o consultório enviou.");
+      if (expired) return fail("Este link venceu. Peça ao consultório para reenviar.");
+      const pw = String(b.password || "");
+      if (pw.length < 8) return fail("A senha precisa ter pelo menos 8 caracteres.");
+      if (!b.lgpd) return fail("É preciso aceitar o uso dos dados (LGPD).");
+      const { error } = await admin.auth.admin.updateUserById(inv.user_id, { password: pw, email_confirm: true });
+      if (error) throw new Error(error.message);
+      const now = new Date().toISOString();
+      await admin.from("patient_invites").update({ used_at: now }).eq("token", token);
+      await admin.from("patients").update({ validated_at: now }).eq("id", p.id);
+      return out({ ok: true, email: p.email, slug: clinic.slug });
+    }
+    return fail("Ação inválida.");
+  } catch (e) { return fail((e as Error).message || "Erro inesperado."); }
+});
