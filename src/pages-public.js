@@ -63,10 +63,10 @@ route('/criar-conta', async () => {
   if (S.user) { go(homeOf()); return ''; }
   return html`<div class="authbox card wide">
     <div class="center">${raw('<img src="/logo.svg" alt="PsiCuidar" class="authlogo">')}</div>
-    <h1>Crie seu consultório online</h1><p class="muted small">Conferimos o seu CRP antes de liberar o acesso. Depois disso, é só entrar e ajustar sua página.</p>
+    <h1>Crie seu consultório online</h1><p class="muted small">O administrador confere e registra o seu CRP antes de liberar o acesso. Se já quiser informar o número, ajuda a agilizar.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required autocomplete="name"></label>
-      <label class="fl">CRP<input class="in" name="council" required placeholder="03/12345" pattern="(CRP\\s*)?[0-9]{2}\\s*/\\s*[0-9]{3,6}" title="Região e número, por exemplo 03/12345"></label>
+      <label class="fl">CRP (opcional)<input class="in" name="council" placeholder="03/12345" pattern="(CRP\\s*)?[0-9]{2}\\s*/\\s*[0-9]{3,6}" title="Região e número, por exemplo 03/12345"></label>
       <label class="fl">Abordagem<input class="in" name="specialty" list="abord" placeholder="Ex.: TCC, psicanálise"><datalist id="abord">${['Terapia Cognitivo-Comportamental', 'Psicanálise', 'Abordagem Centrada na Pessoa', 'Gestalt-terapia', 'Análise do Comportamento', 'Terapia Sistêmica', 'Psicologia Analítica', 'Terapia de Aceitação e Compromisso', 'Neuropsicologia'].map(x => html`<option value="${x}">`)}</datalist></label>
       <label class="fl">Nome do consultório (opcional)<input class="in" name="clinic_name"></label>
       <label class="fl">WhatsApp<input class="in" name="whatsapp" inputmode="tel" required placeholder="(75) 99999-9999"></label>

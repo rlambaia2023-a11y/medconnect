@@ -12,10 +12,10 @@ const psi=await ctx(), psi2=await ctx(), adm=await ctx(), pac=await ctx(390,844)
 await go(psi,'/');await shot(psi,'01-inicio');await go(pac,'/');await shot(pac,'02-inicio-celular');
 const signup=async(p,n,crp,e)=>{await go(p,'/criar-conta');await fill(p,{doctor_name:n,council:crp,specialty:'Terapia Cognitivo-Comportamental',whatsapp:'75999990000',email:e,password:'senha12345',password2:'senha12345'});await p.check('[name=ok]');await p.click('[data-form=signupDoctor] button');await p.waitForTimeout(900)};
 await signup(psi,'Helena Prado Exemplo','03/12345','helena@teste.com');t('cadastro fica em análise',await has(psi,/em análise/));
-await signup(psi2,'Outro Psicologo Teste','CRP 06/55555','outro@teste.com');
+await signup(psi2,'Outro Psicologo Teste','','outro@teste.com');
 await login(psi,'helena@teste.com');t('não aprovado não entra',await has(psi,/em análise/)&&!/painel/.test(psi.url()));
 await login(adm,'mh.cuidarsaude@gmail.com');t('master entra',await has(adm,'Painel master'));await shot(adm,'03-master');
-for(let i=0;i<2;i++){await go(adm,'/master?f=pendente');await adm.click('[data-act=mApprove]');await adm.click('.modal [data-x="1"]');await adm.waitForTimeout(700)}
+for(let i=0;i<2;i++){await go(adm,'/master?f=pendente');await adm.click('[data-act=mApprove]');const v=await adm.inputValue('.modal [name=council]');if(!v){await adm.evaluate(()=>{});t('sem CRP o banco recusa aprovar',/ERRO/.test(await adm.evaluate(async()=>{try{const c=await db.one('clinics',{is:{council:'null'}});await db.update('clinics',{id:c.id},{approval:'aprovado'});return 'passou'}catch(x){return 'ERRO'}})));await adm.fill('.modal [name=council]','06/55555')}await adm.click('.modal .primary');await adm.waitForTimeout(700)}t('CRP posto pelo administrador',sql("select council from clinics where doctor_name like 'Outro%'")==='CRP 06/55555');
 t('master aprovou os dois',sql("select count(*) from clinics where approval='aprovado'")==='2',sql("select approval from clinics"));
 await login(psi,'helena@teste.com');t('aprovada entra',await has(psi,/Olá, Helena/));await login(psi2,'outro@teste.com');
 await go(psi,'/servicos');for(const i of[0,1]){await psi.locator('[data-act=typeEdit][data-id]').nth(i).click();await fill(psi,{price:'180,00'},'.modal');await psi.check('.modal [name=active]');await psi.click('.modal [data-form=typeSave] .primary');await psi.waitForTimeout(600)}

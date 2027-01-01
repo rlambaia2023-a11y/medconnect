@@ -126,13 +126,13 @@ Deno.serve(async (req) => {
       const doctor = String(b.doctor_name || "").trim();
       if (doctor.length < 5) return fail("Informe seu nome completo.");
       const crp = String(b.council || "").replace(/\s+/g, "").toUpperCase().replace(/^CRP/, "");
-      if (!/^\d{2}\/\d{3,6}$/.test(crp)) return fail("Informe o CRP com a região e o número, por exemplo 03/12345.");
+      if (crp && !/^\d{2}\/\d{3,6}$/.test(crp)) return fail("Informe o CRP com a região e o número, por exemplo 03/12345.");
       const user = await createUser(email, String(b.password || ""), doctor);
       let base = slugify(doctor), slug = base, n = 1;
       if (base.length < 3) base = slug = base + "-psi";
       while ((await admin.from("clinics").select("id").eq("slug", slug).maybeSingle()).data) slug = `${base}-${++n}`;
       const { data: c, error } = await admin.from("clinics").insert({
-        slug, name: String(b.clinic_name || "").trim() || doctor, doctor_name: doctor, council: "CRP " + crp, contract_text: CONTRATO,
+        slug, name: String(b.clinic_name || "").trim() || doctor, doctor_name: doctor, council: crp ? "CRP " + crp : null, contract_text: CONTRATO,
         specialty: String(b.specialty || "").trim() || null, whatsapp: String(b.whatsapp || "").replace(/\D/g, "") || null, email, owner_id: user.id,
       }).select().single();
       if (error) { await admin.auth.admin.deleteUser(user.id); throw new Error(error.message); }

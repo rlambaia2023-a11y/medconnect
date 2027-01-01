@@ -130,15 +130,20 @@ route('/master', async (_, q) => {
   return html`<div class="pagehead"><h1>Painel master</h1><a class="btn" href="#/auditoria">${icon('shield')} Auditoria e Uso</a></div>
     <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="l">Psicólogos</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Aguardando aprovação</div><div class="v">${n('pendente')}</div></div><div class="card kpi"><div class="l">Ativos</div><div class="v">${n('ativo')}</div></div><div class="card kpi"><div class="l">Suspensos</div><div class="v">${n('suspenso')}</div></div></div>
     <div class="card"><div class="seg">${[['todos', 'Todos'], ['pendente', 'Pendentes'], ['ativo', 'Ativos'], ['suspenso', 'Suspensos'], ['recusado', 'Recusados']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
-      ${shown.length ? html`<div class="list">${shown.map(c => { const s = P[sit(c)], x = cnt(c.id); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.doctor_name}</span><span class="tiny muted">${c.council || ''} · ${c.specialty || 'abordagem não informada'}</span><span class="tiny muted">${c.email || ''} · ${fPhone(c.whatsapp)} · criado em ${fDate(c.created_at)} · ${x.total} sessões (${x.done} finalizadas)${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
+      ${shown.length ? html`<div class="list">${shown.map(c => { const s = P[sit(c)], x = cnt(c.id); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.doctor_name}</span><span class="tiny muted">${c.council || 'CRP a preencher'} · ${c.specialty || 'abordagem não informada'}</span><span class="tiny muted">${c.email || ''} · ${fPhone(c.whatsapp)} · criado em ${fDate(c.created_at)} · ${x.total} sessões (${x.done} finalizadas)${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
         <span class="pill ${s[1]}">${s[0]}</span>${c.approval !== 'aprovado' ? html`<a class="btn sm" href="${CADASTRO_CFP}" target="_blank" rel="noopener">${icon('ext')} Conferir CRP</a><button class="btn sm primary" data-act="mApprove" data-id="${c.id}">Aprovar</button>` : html`<a class="btn sm" href="#/m/${c.slug}" target="_blank">Página</a>`}${c.approval === 'pendente' ? html`<button class="btn sm" data-act="mReject" data-id="${c.id}">Recusar</button>` : ''}<button class="btn sm" data-act="mEdit" data-id="${c.id}">Gerenciar</button></div>`; })}</div>` : html`<p class="muted">Ninguém neste filtro.</p>`}</div>
     <p class="tiny muted">O master cuida das contas: aprova, suspende e redefine senha de psicólogo. Prontuário, anotações, documentos e dados de pacientes ficam fora do seu alcance, por causa do sigilo profissional. A regra está no banco de dados, não só na tela.</p>`;
 }, { need: 'master' });
+/* o administrador registra o CRP de cada psicólogo(a); sem CRP válido ninguém é aprovado (o banco também confere) */
+function crpOf(v) { const c = String(v || '').replace(/\s+/g, '').toUpperCase().replace(/^CRP/, ''); if (!/^\d{2}\/\d{3,6}$/.test(c)) throw new Error('Informe o CRP com a região e o número, por exemplo 03/12345.'); return 'CRP ' + c; }
 act('mApprove', async el => {
   const c = await db.one('clinics', { eq: { id: el.dataset.id } });
-  if (!await confirmBox(`Aprovar ${c.doctor_name} (${c.council})? Confira antes se o CRP está ativo no cadastro do CFP.`, 'CRP conferido, aprovar')) return;
-  await db.update('clinics', { id: c.id }, { approval: 'aprovado', plan_status: 'ativo' }); toast('Aprovado. O(a) psicólogo(a) já pode entrar.', 'ok'); router();
+  modal('Aprovar ' + c.doctor_name, String(html`<form data-form="mApproveSave" class="stack"><input type="hidden" name="id" value="${c.id}">
+    <label class="fl">CRP<input class="in" name="council" required placeholder="03/12345" value="${(c.council || '').replace(/^CRP\s*/, '')}"></label>
+    <p class="small muted">Confira o nome e se o registro está ativo no <a href="${CADASTRO_CFP}" target="_blank" rel="noopener">cadastro do CFP</a>. O número aparece na página, no contrato e nos documentos.</p>
+    <div class="formerr hidden"></div><button class="btn primary block">Salvar CRP e aprovar</button></form>`));
 });
+onForm('mApproveSave', async d => { await db.update('clinics', { id: d.id }, { council: crpOf(d.council), approval: 'aprovado', plan_status: 'ativo' }); closeModal(); toast('Aprovado. O(a) psicólogo(a) já pode entrar.', 'ok'); router(); });
 act('mReject', async el => {
   const c = await db.one('clinics', { eq: { id: el.dataset.id } });
   if (!await confirmBox(`Recusar o cadastro de ${c.doctor_name}? Dá para aprovar depois, se mudar de ideia.`, 'Recusar', true)) return;
@@ -149,11 +154,11 @@ act('mEdit', async el => {
   modal('Gerenciar · ' + c.doctor_name, String(html`<form data-form="mSave" class="stack"><input type="hidden" name="id" value="${c.id}">
     <div class="grid g2"><label class="fl">Cadastro<select class="in" name="approval">${[['pendente', 'Aguardando aprovação'], ['aprovado', 'Aprovado'], ['recusado', 'Recusado']].map(([v, l]) => html`<option value="${v}" ${c.approval === v ? 'selected' : ''}>${l}</option>`)}</select></label>
     <label class="fl">Situação<select class="in" name="plan_status">${['ativo', 'suspenso'].map(s => html`<option ${c.plan_status === s ? 'selected' : ''}>${s}</option>`)}</select></label></div>
-    <label class="fl">CRP<input class="in" name="council" required value="${c.council || ''}"></label>
+    <label class="fl">CRP<input class="in" name="council" placeholder="03/12345" value="${(c.council || '').replace(/^CRP\s*/, '')}"></label>
     <label class="fl">Anotações internas<textarea class="in" name="master_notes" rows="2">${c.master_notes || ''}</textarea></label>
     <div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>
     <hr><button class="btn block" data-act="mPw" data-id="${c.id}">${icon('lock')} Redefinir senha</button>`));
 });
-onForm('mSave', async d => { await db.update('clinics', { id: d.id }, { approval: d.approval, plan_status: d.plan_status, council: d.council.trim(), master_notes: d.master_notes || null }); closeModal(); toast('Salvo.', 'ok'); router(); });
+onForm('mSave', async d => { await db.update('clinics', { id: d.id }, { approval: d.approval, plan_status: d.plan_status, council: d.council.trim() || d.approval === 'aprovado' ? crpOf(d.council) : null, master_notes: d.master_notes || null }); closeModal(); toast('Salvo.', 'ok'); router(); });
 act('mPw', async el => { const pw = await askText('Nova senha do(a) psicólogo(a)', 'Nova senha (mín. 8)', { value: 'Psi' + Math.random().toString(36).slice(2, 8) + '!', ok: 'Definir' }); if (!pw) return; await db.fn('conta', { action: 'definir_senha', clinic_id: el.dataset.id, password: pw }); modal('Senha definida', `<p>Nova senha: <code>${esc(pw)}</code></p><p class="small muted">Envie ao(à) psicólogo(a) por um canal seguro.</p>`); });
 
