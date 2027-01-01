@@ -61,7 +61,7 @@ async function createUser(email: string, password: string, name: string) {
   return data.user!;
 }
 
-const SITE = Deno.env.get("SITE_URL") || "";
+const SITE = Deno.env.get("SITE_URL") || "https://psicuidar-web-production.up.railway.app";
 const esc = (t: string) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const maskEmail = (e: string) => e.replace(/^(.{2}).*(@.*)$/, "$1•••$2");
 const randPw = () => crypto.randomUUID() + "Aa1!";
