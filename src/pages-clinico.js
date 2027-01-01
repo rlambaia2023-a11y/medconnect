@@ -109,7 +109,7 @@ route('/paciente/:id', async ({ id }, q) => {
       <div class="card"><div class="row between"><h2>Sessões (${appts.length})</h2><button class="btn sm primary" data-act="newAppt" data-pid="${p.id}">${icon('plus')} Marcar sessão</button></div>${appts.length ? html`<div class="list">${appts.map(a => html`<a class="li" href="#/consulta/${a.id}"><span class="grow"><span class="t">${fDT(a.starts_at)}</span><span class="tiny muted">${a.type_name || 'Sessão'}${a.series_id ? ' · recorrente' : ''}</span></span>${stPill(a)}</a>`)}</div>` : html`<p class="muted small">Nenhuma sessão ainda.</p>`}</div>`;
   } else if (tab === 'anamnese') {
     const r = await db.one('patient_records', { eq: { patient_id: id } }), v = r?.anamnesis || {};
-    body = html`<div class="card"><div class="row between"><h2>Anamnese</h2><span class="tiny muted" id="anSt"></span></div><p class="tiny muted">Só você lê. Salva sozinho enquanto digita. Preencha o que fizer sentido, na ordem que quiser.</p>
+    body = html`<div class="card"><div class="row between"><h2>Anamnese</h2><span class="tiny muted" id="anSt"></span></div><p class="tiny muted">Só você lê. Salva sozinho enquanto digita. Preencha o que fizer sentido, na ordem que quiser.</p>${offNote(r)}
       ${AN.map(([k, l, h]) => html`<label class="fl recf">${l}<textarea class="in an" data-pid="${id}" data-k="${k}" rows="3" maxlength="12000" placeholder="${h}">${v[k] || ''}</textarea></label>`)}</div>`;
   } else if (tab === 'prontuario') {
     const ids = appts.map(a => a.id);
@@ -117,7 +117,7 @@ route('/paciente/:id', async ({ id }, q) => {
     const nm = Object.fromEntries(notes.map(n => [n.appointment_id, n]));
     const held = appts.filter(a => nm[a.id]?.text || ['finalizada', 'em_atendimento'].includes(a.status));
     body = html`<div class="card"><div class="row between"><h2>Prontuário psicológico</h2><span class="tiny muted" id="recSt"></span></div>
-        <p class="tiny muted">Só você lê. Salva sozinho. A pessoa atendida tem direito de receber uma cópia: use o botão no fim da página.</p>
+        <p class="tiny muted">Só você lê. Salva sozinho. A pessoa atendida tem direito de receber uma cópia: use o botão no fim da página.</p>${offNote(r)}
         <label class="fl" style="max-width:260px">Situação<select class="in rec" data-pid="${id}" data-f="status">${Object.entries(RST).map(([k, v]) => html`<option value="${k}" ${(r?.status || 'em_acompanhamento') === k ? 'selected' : ''}>${v}</option>`)}</select></label>
         ${RF.map(([f, l, h]) => html`<label class="fl recf">${l}<textarea class="in rec" data-pid="${id}" data-f="${f}" rows="${f === 'closure' ? 2 : 4}" placeholder="${h}">${r?.[f] || ''}</textarea></label>`)}</div>
       <div class="card"><h2>Evolução das sessões</h2>${held.length ? held.map(a => html`<div class="evo"><div class="row between"><a href="#/consulta/${a.id}"><b>${fDT(a.starts_at)}</b></a>${stPill(a)}</div><p>${nm[a.id]?.text || html`<span class="muted">Sem registro ainda.</span>`}</p></div>`) : html`<p class="muted small">A evolução aparece aqui depois da primeira sessão.</p>`}
@@ -132,7 +132,7 @@ route('/paciente/:id', async ({ id }, q) => {
       <div class="card"><div class="row between"><h2>Na área do paciente</h2><button class="btn sm primary" data-act="docSend" data-pid="${id}">${icon('up')} Enviar PDF assinado</button></div><p class="tiny muted">Gere o PDF, assine com seu certificado ou pelo gov.br e envie o arquivo assinado por aqui.</p>${docs.length ? html`<div class="list">${docs.map(docRow)}</div>` : html`<p class="muted small">Nada enviado ainda.</p>`}</div>`;
   } else {
     const n = await db.one('private_notes', { eq: { patient_id: id } });
-    body = html`<div class="card restrito"><h2>${icon('lock')} Anotações restritas</h2><p class="small muted">Material de acesso só seu: hipóteses, supervisão, protocolos e resultados de testes. Fica separado do prontuário e não entra na cópia entregue ao paciente (Resolução CFP nº 1/2009).</p><textarea class="in" id="privNote" data-pid="${id}" rows="16">${n?.text || ''}</textarea><div class="tiny muted" id="privSt"></div></div>`;
+    body = html`<div class="card restrito"><h2>${icon('lock')} Anotações restritas</h2><p class="small muted">Material de acesso só seu: hipóteses, supervisão, protocolos e resultados de testes. Fica separado do prontuário e não entra na cópia entregue ao paciente (Resolução CFP nº 1/2009).</p>${offNote(n)}<textarea class="in" id="privNote" data-pid="${id}" rows="16">${n?.text || ''}</textarea><div class="tiny muted" id="privSt"></div></div>`;
   }
   return html`<div class="pagehead"><div class="row"><a class="iconbtn" href="#/pacientes" aria-label="Voltar">${icon('back')}</a><div><h1>${pname(p)}</h1><span class="small muted">${age !== null ? age + ' anos' : ''}</span></div></div><div class="row"><button class="btn" data-act="patEdit" data-id="${p.id}">${icon('edit')} Editar</button><button class="btn" data-act="shNew" data-pid="${p.id}">${icon('user')} Compartilhar</button>${p.user_id && p.validated_at ? html`<button class="btn" data-act="patPw" data-id="${p.id}">${icon('lock')} Nova senha</button>` : ''}</div></div>
     <div class="seg tabs">${T.map(([k, l]) => html`<a class="${tab === k ? 'on' : ''}" href="#/paciente/${id}?aba=${k}">${l}</a>`)}</div>${body}`;
@@ -143,7 +143,7 @@ const SAVE_T = {};
 function autosave(key, el, st, fn) {
   const show = t => { const e = document.getElementById(st); if (e) e.textContent = t; };
   show('salvando…'); clearTimeout(SAVE_T[key]?.t);
-  const run = async () => { delete SAVE_T[key]; try { await fn(); show('salvo às ' + fTime(new Date())); } catch (e) { show('não salvo'); toast('Não foi possível salvar: ' + e.message + ' O texto continua na tela.', 'bad'); } };
+  const run = async () => { delete SAVE_T[key]; try { await fn(); show((Sync.offline ? 'salvo neste aparelho às ' : 'salvo às ') + fTime(new Date())); } catch (e) { show('não salvo'); toast('Não foi possível salvar: ' + e.message + ' O texto continua na tela.', 'bad'); } };
   SAVE_T[key] = { run, t: setTimeout(run, 800) };
 }
 const flushSaves = () => Promise.all(Object.values(SAVE_T).map(x => { clearTimeout(x.t); return x.run(); }));

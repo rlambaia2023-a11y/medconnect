@@ -103,9 +103,11 @@ const db = {
     const headers = { apikey: CFG.key, 'Content-Type': 'application/json', ...(opt.headers || {}) };
     if (auth?.access_token) headers.Authorization = 'Bearer ' + auth.access_token;
     let res;
-    try { res = await fetch(CFG.url + path, { method: opt.method || 'GET', headers, body: opt.rawBody || (opt.body !== undefined ? JSON.stringify(opt.body) : undefined) }); }
+    /* conexão que não responde conta como sem internet, para a tela não ficar esperando */
+    const corta = opt.rawBody || !AbortSignal.timeout ? undefined : AbortSignal.timeout(path.startsWith('/functions/') ? 40000 : 15000);
+    try { res = await fetch(CFG.url + path, { method: opt.method || 'GET', headers, signal: corta, body: opt.rawBody || (opt.body !== undefined ? JSON.stringify(opt.body) : undefined) }); }
     catch { const e = new Error('Sem conexão com a internet.'); e.net = true; throw e; }
-    const txt = await res.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+    let txt; try { txt = await res.text(); } catch { const e = new Error('Sem conexão com a internet.'); e.net = true; throw e; } let data = null; try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
     /* login vencido: o Supabase responde 401 (REST) ou 403 "bad_jwt / token is expired" (/auth/v1/user) */
     const expired = res.status === 401 || (res.status === 403 && /bad_jwt|expired|invalid claims/i.test(typeof data === 'string' ? data : JSON.stringify(data || '')));
     if (expired && retry && !isToken && auth?.refresh_token) { if (await Auth.refresh()) return db.req(path, opt, false); }
@@ -250,7 +252,7 @@ const Auth = {
 };
 /* dados sigilosos: ao sair, a cópia offline deste aparelho é apagada (menos se ainda houver algo por enviar) */
 async function wipeLocal() {
-  try { if (await Sync.count()) return; const n = IDB._name || 'psicuidar_off_' + IDB.uid(); IDB._db?.close(); IDB._db = null; IDB._name = ''; await new Promise(r => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => r(); }); } catch { }
+  try { if (await Sync.count()) return; const n = IDB._name || 'psicuidar_off_' + IDB.uid(); IDB._db?.close(); IDB._db = null; IDB._name = ''; Vault._k = null; await new Promise(r => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => r(); }); } catch { }
 }
 async function loadSession(force) {
   if (S.ready && !force) return;
@@ -308,6 +310,7 @@ async function router() {
   const blocked = S.user && !S.master && S.member ? approvalBlocked(S.clinic) : null;
   if (blocked && S.patients.length) { S.member = null; S.clinic = null; toast(approvalMessage(blocked), 'bad'); }
   else if (blocked) {
+    if (navigator.onLine) await wipeLocal();
     clearSession();
     if (path === '/entrar') { if (!q.get('aviso')) { go('#/entrar?aviso=' + blocked); return; } }
     else if (path !== '/criar-conta' && !path.startsWith('/m/')) { go('#/entrar?aviso=' + blocked); return; }
@@ -363,7 +366,7 @@ document.addEventListener('submit', async e => {
 });
 act('reload', () => router());
 act('back', () => history.back());
-act('logout', () => Auth.logout());
+act('logout', async () => { if (S.user && (!navigator.onLine || Sync.offline) && !await confirmBox('Você está sem internet. Se sair agora, só consegue entrar de novo quando a conexão voltar.', 'Sair mesmo assim', true)) return; await Auth.logout(); });
 act('copy', async el => { await navigator.clipboard.writeText(el.dataset.text); toast('Copiado!', 'ok'); if (isStaff() && String(el.dataset.text).includes('/#/m/')) registrarAuditoria('link_compartilhado', { canal: 'copiar' }); });
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href*="wa.me/?text="]');

@@ -82,6 +82,12 @@ function pageFor(b) {
   if (b) h = h.replace(/<title>.*?<\/title>/, () => "<title>" + esc(b.system_name + (b.slogan ? " · " + b.slogan : "")) + "</title>").replace('name="theme-color" content="#2F3F8F"', () => 'name="theme-color" content="' + esc(b.color_primary) + '"').replace('rel="icon" href="/icon.svg" type="image/svg+xml"', () => 'rel="icon" href="' + esc(iconOf(b)) + '"');
   return h;
 }
+// página pronta e comprimida uma vez por versão da identidade
+let pageC = { b: undefined, v: null };
+function pageOf(b) {
+  const k = JSON.stringify(b || null); if (pageC.b === k) return pageC.v;
+  const html = pageFor(b); pageC = { b: k, v: { html, gz: Bun.gzipSync(Buffer.from(html), { level: 9 }), tag: '"' + Bun.hash(html).toString(36) + '"' } }; return pageC.v;
+}
 function legalFor(html, b) {
   const n = esc(b?.system_name || "PsiCuidar"), cor = b?.color_primary || "#2F3F8F";
   const cred = b ? [b.show_creation && b.footer_creation, b.show_idea && b.footer_idea].filter(Boolean).join(" · ") : "Criação e desenvolvimento: Mh.cuidarsaude@gmail.com · Ideia: FÁBIO RIBEIRO ARAÚJO / PSICÓLOGO";
@@ -131,7 +137,9 @@ Bun.serve({
     if (pathname === "/sw.js") return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/" } });
     if (LEGAL[pathname]) return new Response(legalFor(LEGAL[pathname], await getBrand()), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" } });
     if (pathname === "/manifest.webmanifest") return new Response(manifestFor(await getBrand()), { headers: { "Content-Type": "application/manifest+json" } });
-    return new Response(pageFor(await getBrand()), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...sec } });
+    const pg = pageOf(await getBrand()), hd = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "ETag": pg.tag, "Vary": "Accept-Encoding", ...sec };
+    if ((req.headers.get("if-none-match") || "").replace(/^W\//, "") === pg.tag) return new Response(null, { status: 304, headers: hd });
+    return /\bgzip\b/.test(req.headers.get("accept-encoding") || "") ? new Response(pg.gz, { headers: { ...hd, "Content-Encoding": "gzip" } }) : new Response(pg.html, { headers: hd });
   },
   websocket: {
     maxPayloadLength: 64 * 1024,

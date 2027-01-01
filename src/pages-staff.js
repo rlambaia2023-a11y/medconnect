@@ -157,7 +157,7 @@ const docRow = d => html`<div class="li"><span class="fi2">${icon('file')}</span
 document.addEventListener('input', e => {
   if (e.target.id !== 'apNote') return;
   clearTimeout(window.__noteT); const el = e.target; document.getElementById('noteSt').textContent = 'salvando…';
-  window.__noteT = setTimeout(async () => { try { await db.upsert('consult_notes', { appointment_id: el.dataset.id, clinic_id: S.clinic.id, text: el.value, updated_at: new Date().toISOString() }, 'appointment_id'); const s = document.getElementById('noteSt'); if (s) s.textContent = 'salvo às ' + fTime(new Date()); } catch (err) { toast(err.message, 'bad'); } }, 800);
+  window.__noteT = setTimeout(async () => { try { await db.upsert('consult_notes', { appointment_id: el.dataset.id, clinic_id: S.clinic.id, text: el.value, updated_at: new Date().toISOString() }, 'appointment_id'); const s = document.getElementById('noteSt'); if (s) s.textContent = (Sync.offline ? 'salvo neste aparelho às ' : 'salvo às ') + fTime(new Date()); } catch (err) { toast(err.message, 'bad'); } }, 800);
 });
 act('apStatus', async el => {
   const s = el.dataset.s, L = { finalizada: 'Finalizar a sessão?', faltou: 'Marcar que o paciente faltou?', cancelado: 'Cancelar esta sessão? O horário volta a ficar livre.' };
@@ -223,7 +223,13 @@ act('patNew', () => modal('Cadastrar novo paciente', String(html`<form data-form
 onForm('patNewSave', async d => {
   if (!cpfValid(d.cpf)) throw new Error('CPF inválido.');
   if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.');
-  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: S.clinic.id, name: d.name, cpf: d.cpf, birth_date: d.birth, phone: d.phone, email: d.email, ...extraOf(d) });
+  const x = extraOf(d);
+  if (!navigator.onLine || Sync.offline) { /* sem internet: a ficha nasce no aparelho; o link de acesso é enviado depois, pela própria ficha */
+    const cpf = onlyDigits(d.cpf); if ((await db.list('patients', { eq: { clinic_id: S.clinic.id, cpf }, limit: 1 })).length) throw new Error('Já existe um paciente com esse CPF neste consultório.');
+    const p = await db.insert('patients', { clinic_id: S.clinic.id, name: d.name.trim(), cpf, birth_date: d.birth, phone: onlyDigits(d.phone), email: d.email.trim().toLowerCase(), ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v || null])) });
+    closeModal(); toast('Paciente salvo neste aparelho. Quando a internet voltar, toque em “Enviar link” na ficha.', 'ok'); go('#/paciente/' + p.id); return;
+  }
+  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: S.clinic.id, name: d.name, cpf: d.cpf, birth_date: d.birth, phone: d.phone, email: d.email, ...x });
   closeModal();
   inviteResult({ id: r.patient_id, name: d.name, phone: onlyDigits(d.phone), email: d.email }, r);
 });

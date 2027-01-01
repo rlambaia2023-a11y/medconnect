@@ -25,7 +25,7 @@ route('/meu-consultorio', async () => {
       <label class="fl">E-mail de contato<input class="in" name="email" type="email" value="${c.email || ''}"></label>
       <label class="fl">Endereço do link<div class="slugin"><span class="tiny">${location.host}/#/m/</span><input class="in" name="slug" required pattern="[a-z0-9][a-z0-9\\-]{2,40}" value="${c.slug}"></div></label>
       <div class="formerr hidden span2"></div><button class="btn primary span2">Salvar</button></form></div>
-    ${segCard()}`;
+    ${segCard()}${offCard()}`;
 }, { need: 'staff' });
 act('upBrand', async el => {
   const f = await pickFile('image/png,image/jpeg,image/svg+xml,image/webp'); if (!checkFile(f, 5)) return;
