@@ -64,8 +64,8 @@ main{flex:1;min-width:0;padding:22px 22px 50px;max-width:1160px}
 .foot .mk{width:14px;height:14px;border-radius:4px;vertical-align:-2px}
 .scrim{display:none}
 @media (max-width:900px){
-  .side{position:fixed;left:0;top:60px;z-index:40;transform:translateX(-103%);transition:transform .2s;box-shadow:8px 0 30px rgba(0,0,0,.12)}
-  body.menu-open .side{transform:none}
+  .side{position:fixed;left:0;top:60px;z-index:40;transform:translateX(-103%);transition:transform .2s}
+  body.menu-open .side{transform:none;box-shadow:8px 0 30px rgba(0,0,0,.12)}
   body.menu-open .scrim{display:block;position:fixed;inset:60px 0 0 0;background:rgba(6,20,43,.35);z-index:35}
   main{padding:16px 14px 80px} .hide-m{display:none!important}
 }
