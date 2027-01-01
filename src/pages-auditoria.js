@@ -12,6 +12,7 @@ const AUD_TIPO = {
   link_gerado: 'Link gerado',
   identidade_alterada: 'Identidade alterada', cadastro_editado: 'Cadastro editado', email_alterado: 'E-mail trocado',
   cadastro_excluido: 'Cadastro excluído', psicologo_criado: 'Psicólogo(a) cadastrado(a)', senha_redefinida: 'Senha redefinida',
+  compartilhamento_aprovado: 'Compartilhamento aprovado', compartilhamento_recusado: 'Compartilhamento recusado', compartilhamento_encerrado: 'Compartilhamento encerrado', compartilhado_aberto: 'Paciente compartilhado aberto',
 };
 const AUD_MOTIVO = {
   credenciais: 'e-mail ou senha incorretos', aguardando_aprovacao: 'aguardando aprovação',

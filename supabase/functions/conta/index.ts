@@ -49,12 +49,32 @@ async function onlyPatientOf(userId: string, clinicId: string) {
   const { data: ps, error } = await admin.from("patients").select("clinic_id").eq("user_id", userId);
   return !error && (ps || []).every((x: any) => x.clinic_id === clinicId);
 }
-async function createUser(email: string, password: string, name: string) {
+// códigos por e-mail (esqueci a senha e confirmação do cadastro): só funcionam com a Brevo configurada nos segredos
+const emailOn = () => !!(Deno.env.get("BREVO_API_KEY") && Deno.env.get("BREVO_SENDER"));
+async function hmac(t: string) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(SR), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+const codeHash = (email: string, purpose: string, code: string) => hmac(`${purpose}:${email}:${code}`);
+async function enviarCodigo(req: Request, email: string, purpose: "senha" | "confirmacao"): Promise<boolean> {
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  const ip = await hmac("ip:" + (req.headers.get("x-forwarded-for") || "").split(",")[0].trim());
+  const { data: pode, error } = await admin.rpc("codigo_emitir", { p_email: email, p_purpose: purpose, p_hash: await codeHash(email, purpose, code), p_ip: ip });
+  if (error || pode !== true) return false;
+  const nome = await sysName(), senha = purpose === "senha";
+  return await sendEmail(email, email, senha ? `${nome}: código para redefinir a senha` : `${nome}: confirme seu e-mail`, `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#141a33"><h2>${esc(nome)}</h2><p>${senha ? "Use este código para criar uma senha nova:" : "Use este código para confirmar o seu e-mail:"}</p><p style="font-size:32px;letter-spacing:8px;font-weight:bold;text-align:center;margin:26px 0">${code}</p><p style="font-size:13px;color:#555">Vale por 15 minutos. Se não foi você que pediu, ignore este e-mail e não passe o código para ninguém.</p></div>`);
+}
+async function usarCodigo(email: string, purpose: string, code: unknown) {
+  const c = String(code || "").replace(/\D/g, ""); if (c.length !== 6) return false;
+  return (await admin.rpc("codigo_usar", { p_email: email, p_purpose: purpose, p_hash: await codeHash(email, purpose, c) })).data === true;
+}
+
+async function createUser(email: string, password: string, name: string, confirmar = false) {
   if (!emailOk(email)) throw new Error("E-mail inválido.");
   if (!password || password.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres.");
   // a conta master nunca nasce por aqui: é criada direto no painel do Supabase
   if (await isAdminEmail(email)) throw new Error("Este e-mail não pode ser usado neste cadastro.");
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } });
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: !confirmar, user_metadata: { name } });
   if (error) {
     if (/already|registered|exists/i.test(error.message)) throw new Error("Este e-mail já tem conta aqui. Use \"Entrar\" (ou \"Esqueci a senha\").");
     throw new Error(error.message);
@@ -125,7 +145,43 @@ Deno.serve(async (req) => {
     if (b.action === "signup_paciente") {
       const name = String(b.name || "").trim();
       if (name.length < 5) return fail("Informe o nome completo.");
-      await createUser(email, String(b.password || ""), name);
+      const conf = emailOn(), u = await createUser(email, String(b.password || ""), name, conf);
+      if (b.slug) { // ficha no consultório, gravada já no cadastro
+        const { error } = await admin.rpc("ficha_no_cadastro", { p_uid: u.id, p_email: email, p_slug: String(b.slug), p_name: name, p_cpf: String(b.cpf || ""), p_birth: b.birth || null, p_phone: String(b.phone || ""), p_extra: b.extra && typeof b.extra === "object" ? b.extra : {} });
+        if (error) { await admin.auth.admin.deleteUser(u.id); return fail(error.message); }
+      }
+      return out({ ok: true, confirmar: conf, enviado: conf ? await enviarCodigo(req, email, "confirmacao") : false });
+    }
+    if (b.action === "recursos") return out({ email: emailOn() });
+    if (b.action === "esqueci_senha") {
+      if (!emailOn()) return fail("O envio de e-mail ainda não está ligado.", 503);
+      if (!emailOk(email)) return fail("E-mail inválido.");
+      if ((await admin.rpc("user_id_by_email", { p_email: email })).data) await enviarCodigo(req, email, "senha");
+      return out({ ok: true }); // mesma resposta com ou sem conta
+    }
+    if (b.action === "redefinir_senha") {
+      const pw = String(b.password || ""), min = await isAdminEmail(email) ? 12 : 8;
+      if (pw.length < 8) return fail("A senha precisa ter pelo menos 8 caracteres.");
+      const errado = "Código incorreto ou vencido. Confira os números ou peça outro.";
+      const uid = (await admin.rpc("user_id_by_email", { p_email: email })).data;
+      if (!uid || !await usarCodigo(email, "senha", b.code)) return fail(errado);
+      if (pw.length < min) return fail("Para a administração, a senha precisa ter pelo menos 12 caracteres. Peça um código novo.");
+      const { error } = await admin.auth.admin.updateUserById(uid, { password: pw, email_confirm: true });
+      if (error) throw new Error(error.message);
+      await admin.rpc("encerrar_sessoes", { p_uid: uid });
+      return out({ ok: true });
+    }
+    if (b.action === "confirmar_email") {
+      const uid = (await admin.rpc("user_id_by_email", { p_email: email })).data;
+      if (!uid || !await usarCodigo(email, "confirmacao", b.code)) return fail("Código incorreto ou vencido. Confira os números ou peça outro.");
+      const { error } = await admin.auth.admin.updateUserById(uid, { email_confirm: true });
+      if (error) throw new Error(error.message);
+      return out({ ok: true });
+    }
+    if (b.action === "reenviar_codigo") {
+      if (!emailOn()) return fail("O envio de e-mail ainda não está ligado.", 503);
+      const uid = (await admin.rpc("user_id_by_email", { p_email: email })).data;
+      if (uid) { const { data: u } = await admin.auth.admin.getUserById(uid); if (u?.user && !u.user.email_confirmed_at) await enviarCodigo(req, email, "confirmacao"); }
       return out({ ok: true });
     }
     if (b.action === "master_email" || b.action === "master_excluir") {
@@ -163,7 +219,7 @@ Deno.serve(async (req) => {
       const crp = String(b.council || "").replace(/\s+/g, "").toUpperCase().replace(/^CRP/, "");
       if (master && !crp) return fail("Informe o CRP.");
       if (crp && !/^\d{2}\/\d{3,6}$/.test(crp)) return fail("Informe o CRP com a região e o número, por exemplo 03/12345.");
-      const user = await createUser(email, String(b.password || ""), doctor);
+      const conf = !master && emailOn(), user = await createUser(email, String(b.password || ""), doctor, conf);
       let base = slugify(doctor), slug = base, n = 1;
       if (base.length < 3) base = slug = base + "-psi";
       while ((await admin.from("clinics").select("id").eq("slug", slug).maybeSingle()).data) slug = `${base}-${++n}`;
@@ -182,7 +238,7 @@ Deno.serve(async (req) => {
         { clinic_id: c.id, name: "Psicoterapia individual", duration_min: 50, price: 0, sort: 2, active: false, description: "Sessão por vídeo." },
       ]);
       if (master) await registrar(master, "psicologo_criado", c.id, doctor);
-      return out({ ok: true, slug });
+      return out({ ok: true, slug, confirmar: conf, enviado: conf ? await enviarCodigo(req, email, "confirmacao") : false });
     }
     if (b.action === "definir_senha") {
       const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");

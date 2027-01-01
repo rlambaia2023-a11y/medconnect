@@ -254,3 +254,6 @@ details summary{cursor:pointer;font-weight:600;font-size:.88rem;margin-top:10px}
 .sysimg .brandprev{min-height:74px} .sysimg .brandprev img{max-height:58px;max-width:100%} .stack.tight{gap:6px} .warnbox{background:var(--warn-50);color:var(--warn);border-radius:10px;padding:10px 12px}
 .foot{overflow-wrap:anywhere}
 @media (max-width:700px){.mrow{flex-wrap:wrap;align-items:flex-start;row-gap:10px} .mrow .grow{flex:1 1 calc(100% - 60px);min-width:0;overflow-wrap:anywhere} nav.tabs{flex-wrap:wrap;overflow:visible} nav.tabs a{padding:8px 12px;font-size:.84rem}}
+
+.pwbox{position:relative;display:block} .pwbox .in{width:100%;padding-right:48px} .pweye{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:var(--ink-2);display:grid;place-items:center;cursor:pointer} .pweye.on{color:var(--brand)}
+.code6{text-align:center;font-size:1.3rem;letter-spacing:.4em} .authtabs{justify-content:center} .authbox .btn.block{margin-top:10px} .evo p{white-space:pre-wrap}

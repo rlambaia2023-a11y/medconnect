@@ -1,6 +1,7 @@
 do $$ begin create role anon; create role authenticated; create role service_role bypassrls; exception when duplicate_object then null; end $$;
 create schema auth; create schema storage; create schema cron;
-create table auth.users(id uuid primary key default gen_random_uuid(), email text unique, encrypted_password text, raw_user_meta_data jsonb);
+create table auth.users(id uuid primary key default gen_random_uuid(), email text unique, encrypted_password text, raw_user_meta_data jsonb, email_confirmed_at timestamptz default now());
+create table auth.sessions(id uuid primary key default gen_random_uuid(), user_id uuid);
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
 create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
 create function cron.schedule(text,text,text) returns bigint language sql as $$ select 1::bigint $$;

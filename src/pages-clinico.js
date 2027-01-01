@@ -87,6 +87,7 @@ const MODELOS = {
 /* ---------- ficha do paciente ---------- */
 const RST = { avaliacao_inicial: 'Avaliação inicial', em_acompanhamento: 'Em acompanhamento', pausa: 'Em pausa', encerrado: 'Encerrado', encaminhado: 'Encaminhado' };
 const RF = [['demand', 'Avaliação da demanda e objetivos do trabalho', 'O que trouxe a pessoa e o que vocês combinaram buscar.'], ['background', 'História e contexto', 'Família, trabalho, saúde, tratamentos e medicações em uso.'], ['plan', 'Procedimentos e plano', 'Abordagem, frequência e técnicas.'], ['network', 'Rede de cuidado e urgência', 'Encaminhamentos, contatos com a rede de proteção, notificações e plano combinado para momentos de crise.'], ['closure', 'Encaminhamento ou encerramento', 'Como e por que terminou, e para onde seguiu.']];
+const AN = [['queixa', 'Queixa principal', 'Com as palavras da pessoa, o que a trouxe.'], ['historia_queixa', 'História da queixa', 'Quando começou, o que piora, o que ajuda e como afeta a rotina.'], ['desenvolvimento', 'Infância e desenvolvimento', 'Gestação, marcos, escola e acontecimentos marcantes.'], ['familia', 'Família e relacionamentos', 'Com quem vive, vínculos, rede de apoio e histórico familiar.'], ['rotina', 'Trabalho, estudo e rotina', 'Ocupação, sono, alimentação, lazer e atividade física.'], ['saude', 'Saúde e medicações', 'Condições de saúde, remédios em uso e quem receita.'], ['substancias', 'Álcool e outras substâncias', 'O que usa, com que frequência e em que situações.'], ['tratamentos', 'Tratamentos anteriores', 'Psicoterapia, psiquiatria ou internações, e como foi a experiência.'], ['riscos', 'Riscos e proteção', 'Situações de risco, violência e o que protege a pessoa.'], ['expectativas', 'Expectativas', 'O que espera do atendimento.'], ['observacoes', 'Observações de quem atende', 'Impressões da entrevista inicial.']];
 function moodChart(list) {
   const l = [...list].reverse().slice(-30); if (l.length < 2) return '';
   const W = 640, H = 170, L = 92, x = i => L + i * (W - L - 16) / (l.length - 1), y = m => 146 - (m - 1) * 32;
@@ -94,7 +95,7 @@ function moodChart(list) {
 }
 route('/paciente/:id', async ({ id }, q) => {
   const p = await db.one('patients', { eq: { id } }); if (!p) return html`<div class="card">Paciente não encontrado.</div>`;
-  const tab = q.get('aba') || 'resumo', T = [['resumo', 'Resumo'], ['prontuario', 'Prontuário'], ['humor', 'Diário'], ['documentos', 'Documentos'], ['restrito', 'Restrito']];
+  const tab = q.get('aba') || 'resumo', T = [['resumo', 'Resumo'], ['anamnese', 'Anamnese'], ['prontuario', 'Prontuário'], ['humor', 'Diário'], ['documentos', 'Documentos'], ['restrito', 'Restrito']];
   const age = ageOf(p.birth_date);
   const appts = await db.list('appointments', { eq: { patient_id: id }, order: 'starts_at.desc' });
   let body = '';
@@ -106,6 +107,10 @@ route('/paciente/:id', async ({ id }, q) => {
       <div class="card"><h2>Em caso de urgência</h2><dl class="dl"><dt>Contato</dt><dd>${p.emergency_name || '—'}</dd><dt>Telefone</dt><dd>${p.emergency_phone ? html`<a href="tel:${p.emergency_phone}">${fPhone(p.emergency_phone)}</a>` : '—'}</dd><dt>Cidade</dt><dd>${p.session_city || '—'}</dd>${isMinor(p.birth_date) || p.guardian_name ? html`<dt>Responsável</dt><dd>${p.guardian_name ? html`${p.guardian_name}<br>CPF ${fCPF(p.guardian_cpf)} · <a href="tel:${p.guardian_phone}">${fPhone(p.guardian_phone)}</a>` : html`<span class="pill bad">menor de idade sem responsável cadastrado</span>`}</dd>` : ''}</dl>
         ${!p.emergency_phone ? html`<div class="termo warnbox">Peça um contato de emergência antes da primeira sessão. A Resolução CFP nº 9/2024 pede que você preveja como agir numa urgência.</div>` : ''}</div></div>
       <div class="card"><div class="row between"><h2>Sessões (${appts.length})</h2><button class="btn sm primary" data-act="newAppt" data-pid="${p.id}">${icon('plus')} Marcar sessão</button></div>${appts.length ? html`<div class="list">${appts.map(a => html`<a class="li" href="#/consulta/${a.id}"><span class="grow"><span class="t">${fDT(a.starts_at)}</span><span class="tiny muted">${a.type_name || 'Sessão'}${a.series_id ? ' · recorrente' : ''}</span></span>${stPill(a)}</a>`)}</div>` : html`<p class="muted small">Nenhuma sessão ainda.</p>`}</div>`;
+  } else if (tab === 'anamnese') {
+    const r = await db.one('patient_records', { eq: { patient_id: id } }), v = r?.anamnesis || {};
+    body = html`<div class="card"><div class="row between"><h2>Anamnese</h2><span class="tiny muted" id="anSt"></span></div><p class="tiny muted">Só você lê. Salva sozinho enquanto digita. Preencha o que fizer sentido, na ordem que quiser.</p>
+      ${AN.map(([k, l, h]) => html`<label class="fl recf">${l}<textarea class="in an" data-pid="${id}" data-k="${k}" rows="3" maxlength="12000" placeholder="${h}">${v[k] || ''}</textarea></label>`)}</div>`;
   } else if (tab === 'prontuario') {
     const ids = appts.map(a => a.id);
     const [r, notes] = await Promise.all([db.one('patient_records', { eq: { patient_id: id } }), ids.length ? db.list('consult_notes', { in: { appointment_id: ids } }) : []]);
@@ -129,7 +134,7 @@ route('/paciente/:id', async ({ id }, q) => {
     const n = await db.one('private_notes', { eq: { patient_id: id } });
     body = html`<div class="card restrito"><h2>${icon('lock')} Anotações restritas</h2><p class="small muted">Material de acesso só seu: hipóteses, supervisão, protocolos e resultados de testes. Fica separado do prontuário e não entra na cópia entregue ao paciente (Resolução CFP nº 1/2009).</p><textarea class="in" id="privNote" data-pid="${id}" rows="16">${n?.text || ''}</textarea><div class="tiny muted" id="privSt"></div></div>`;
   }
-  return html`<div class="pagehead"><div class="row"><a class="iconbtn" href="#/pacientes" aria-label="Voltar">${icon('back')}</a><div><h1>${pname(p)}</h1><span class="small muted">${age !== null ? age + ' anos' : ''}</span></div></div><div class="row"><button class="btn" data-act="patEdit" data-id="${p.id}">${icon('edit')} Editar</button>${p.user_id && p.validated_at ? html`<button class="btn" data-act="patPw" data-id="${p.id}">${icon('lock')} Nova senha</button>` : ''}</div></div>
+  return html`<div class="pagehead"><div class="row"><a class="iconbtn" href="#/pacientes" aria-label="Voltar">${icon('back')}</a><div><h1>${pname(p)}</h1><span class="small muted">${age !== null ? age + ' anos' : ''}</span></div></div><div class="row"><button class="btn" data-act="patEdit" data-id="${p.id}">${icon('edit')} Editar</button><button class="btn" data-act="shNew" data-pid="${p.id}">${icon('user')} Compartilhar</button>${p.user_id && p.validated_at ? html`<button class="btn" data-act="patPw" data-id="${p.id}">${icon('lock')} Nova senha</button>` : ''}</div></div>
     <div class="seg tabs">${T.map(([k, l]) => html`<a class="${tab === k ? 'on' : ''}" href="#/paciente/${id}?aba=${k}">${l}</a>`)}</div>${body}`;
 }, { need: 'staff', nav: 'pacientes' });
 
@@ -147,6 +152,7 @@ window.addEventListener('beforeunload', e => { if (Object.keys(SAVE_T).length) {
 document.addEventListener('input', e => {
   const el = e.target, now = () => new Date().toISOString();
   if (el.classList?.contains('rec')) { const { pid, f } = el.dataset, v = el.value, cid = S.clinic.id; autosave('rec' + pid + f, el, 'recSt', () => db.upsert('patient_records', { patient_id: pid, clinic_id: cid, [f]: v, updated_at: now() }, 'patient_id')); }
+  if (el.classList?.contains('an')) { const pid = el.dataset.pid, cid = S.clinic.id, v = {}; document.querySelectorAll('textarea.an').forEach(t => { if (t.value.trim()) v[t.dataset.k] = t.value; }); autosave('an' + pid, el, 'anSt', () => db.upsert('patient_records', { patient_id: pid, clinic_id: cid, anamnesis: v, updated_at: now() }, 'patient_id')); }
   if (el.id === 'privNote') { const pid = el.dataset.pid, v = el.value, cid = S.clinic.id; autosave('priv' + pid, el, 'privSt', () => db.upsert('private_notes', { patient_id: pid, clinic_id: cid, text: v, updated_at: now() }, 'patient_id')); }
   if (el.id === 'docBody' || el.id === 'docTitle') { const id = el.dataset.id, t = document.getElementById('docTitle').value.trim(), b = document.getElementById('docBody').value; autosave('doc' + id, el, 'docSt', () => db.update('psy_documents', { id }, { title: t || 'Documento', body: b, updated_at: now() })); }
 });
@@ -176,6 +182,6 @@ act('draftDel', async el => { if (!await confirmBox('Excluir este documento?', '
 act('recPdf', async el => {
   await flushSaves(); const id = el.dataset.id, p = await db.one('patients', { eq: { id } }), ap = await db.list('appointments', { eq: { patient_id: id }, order: 'starts_at' });
   const [r, notes] = await Promise.all([db.one('patient_records', { eq: { patient_id: id } }), ap.length ? db.list('consult_notes', { in: { appointment_id: ap.map(a => a.id) } }) : []]), nm = Object.fromEntries(notes.map(n => [n.appointment_id, n.text]));
-  const body = [`# Identificação\nNome: ${p.name}${p.social_name ? ` (nome social: ${p.social_name})` : ''}\nCPF: ${fCPF(p.cpf) || '—'}\nNascimento: ${fDate(p.birth_date) || '—'}${p.guardian_name ? `\nResponsável legal: ${p.guardian_name}` : ''}\nSituação: ${RST[r?.status] || RST.em_acompanhamento}`, ...RF.filter(([f]) => r?.[f]?.trim()).map(([f, l]) => `# ${l}\n${r[f]}`), '# Evolução das sessões', ...ap.filter(a => nm[a.id]?.trim()).map(a => `${fDT(a.starts_at)}\n${nm[a.id]}\n`)].join('\n\n');
+  const body = [`# Identificação\nNome: ${p.name}${p.social_name ? ` (nome social: ${p.social_name})` : ''}\nCPF: ${fCPF(p.cpf) || '—'}\nNascimento: ${fDate(p.birth_date) || '—'}${p.guardian_name ? `\nResponsável legal: ${p.guardian_name}` : ''}\nSituação: ${RST[r?.status] || RST.em_acompanhamento}`, ...AN.filter(([k]) => r?.anamnesis?.[k]?.trim()).map(([k, l]) => `# Anamnese: ${l}\n${r.anamnesis[k]}`), ...RF.filter(([f]) => r?.[f]?.trim()).map(([f, l]) => `# ${l}\n${r[f]}`), '# Evolução das sessões', ...ap.filter(a => nm[a.id]?.trim()).map(a => `${fDT(a.starts_at)}\n${nm[a.id]}\n`)].join('\n\n');
   saveBlob(await textPdf({ title: 'Cópia do prontuário psicológico', body, footer: 'Documento sigiloso. Cópia entregue à pessoa atendida ou a quem ela autorizar.' }), `Prontuario - ${pname(p)}`);
 });

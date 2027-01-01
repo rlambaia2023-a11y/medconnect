@@ -26,7 +26,7 @@ const IC = {
   screen: 'M2 4h20v13H2zM8 21h8M12 17v4', flip: 'M3 7h13l-3-3M21 17H8l3 3', chat: 'M21 12a8 8 0 0 1-11.8 7L3 21l2-5.6A8 8 0 1 1 21 12z', send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
   globe: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20', search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
   heart: 'M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z', repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
-  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', note: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', ext: 'M14 3h7v7M21 3l-9 9M19 14v7H3V5h7',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z', lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', note: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5', sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', ext: 'M14 3h7v7M21 3l-9 9M19 14v7H3V5h7',
 };
 const icon = (n, cls = '') => raw(`<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n] || IC.file}"/></svg>`);
 /* identidade do sistema: vem do banco (o servidor já entrega na página) e é editada em Administração */
@@ -109,7 +109,7 @@ const db = {
     /* login vencido: o Supabase responde 401 (REST) ou 403 "bad_jwt / token is expired" (/auth/v1/user) */
     const expired = res.status === 401 || (res.status === 403 && /bad_jwt|expired|invalid claims/i.test(typeof data === 'string' ? data : JSON.stringify(data || '')));
     if (expired && retry && !isToken && auth?.refresh_token) { if (await Auth.refresh()) return db.req(path, opt, false); }
-    if (!res.ok) { const err = new Error(traduzErro(data?.error || data?.msg || data?.message || data?.error_description || ('Erro ' + res.status))); err.status = res.status; throw err; }
+    if (!res.ok) { const err = new Error(traduzErro(data?.error || data?.msg || data?.message || data?.error_description || ('Erro ' + res.status))); err.status = res.status; err.raw = String(data?.msg || data?.message || data?.error_description || ''); throw err; }
     return data;
   },
   qs(q = {}) {
@@ -218,14 +218,18 @@ const Auth = {
       registrarAuditoria('login_falha', { motivo: e.net ? 'sem_conexao' : 'credenciais', origem: 'entrar' }, email.trim().toLowerCase());
       throw e;
     }
+    await Auth.finish(d, 'entrar');
+  },
+  /* mesma conferência para senha e biometria: conta pendente, recusada ou suspensa não passa */
+  async finish(d, origem) {
     Auth.save(d); await loadSession(true);
     const blocked = !S.master && S.member ? approvalBlocked(S.clinic) : null;
     if (blocked) {
-      registrarAuditoria('login_falha', { motivo: blocked === 'recusado' ? 'cadastro_recusado' : 'aguardando_aprovacao', origem: 'entrar' });
+      registrarAuditoria('login_falha', { motivo: blocked === 'recusado' ? 'cadastro_recusado' : 'aguardando_aprovacao', origem });
       if (!S.patients.length) { clearSession(); throw new Error(approvalMessage(blocked)); }
       S.member = null; S.clinic = null; throw new Error(approvalMessage(blocked) + ' Você continua podendo usar sua área de paciente.');
     }
-    registrarAuditoria('login_sucesso', { origem: 'entrar' });
+    registrarAuditoria('login_sucesso', { origem });
   },
   /* uma renovação por vez: várias chamadas em paralelo esperam a mesma (o refresh_token é de uso único) */
   _ref: null,

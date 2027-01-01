@@ -1,6 +1,6 @@
 /* ===== PsiCuidar · moldura (topo, menu, sino) ===== */
 const NAV_STAFF = [
-  ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'], ['testar-sala', 'video', 'Testar áudio e vídeo'],
+  ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['compartilhados', 'user', 'Compartilhados'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'], ['testar-sala', 'video', 'Testar áudio e vídeo'],
   ['-', 'Meu consultório'], ['meu-consultorio', 'brush', 'Marca e página'], ['servicos', 'tag', 'Sessões e valores'], ['horarios', 'clock', 'Horários'], ['contrato', 'file', 'Contrato terapêutico'], ['pagamentos', 'card', 'Regras de pagamento'],
 ];
 let NOTIF = { list: [], unread: 0, at: 0 };

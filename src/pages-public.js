@@ -6,12 +6,12 @@ route('/', async () => {
   if (S.user) { go(homeOf()); return ''; }
   applyBrand(null);
   return html`<div class="landing">
-    <header class="lp-top"><a class="logo" href="#/">${sysLogo()}</a><span class="sp"></span><a class="btn ghost sm hide-xs" href="#/entrar?paciente=1">Sou paciente</a><a class="btn sm" href="#/entrar">Entrar</a></header>
+    <header class="lp-top"><a class="logo" href="#/">${sysLogo()}</a><span class="sp"></span><a class="btn ghost sm hide-xs" href="#/criar-conta?paciente=1">Sou paciente</a><a class="btn sm" href="#/entrar">Entrar</a></header>
     <section class="hero">
       <div class="hero-t">
         <h1>${SYS.hero_title}</h1>
         <p>${SYS.hero_text}</p>
-        <div class="row"><a class="btn primary lg" href="#/criar-conta">Criar meu consultório</a><a class="btn lg" href="#/entrar?paciente=1">Sou paciente</a></div>
+        <div class="row"><a class="btn primary lg" href="#/criar-conta">Criar meu consultório</a><a class="btn lg" href="#/criar-conta?paciente=1">Sou paciente</a></div>
         <p class="tiny muted">O cadastro é liberado depois da conferência do CRP.</p>
       </div>
       <div class="hero-v" aria-hidden="true"><div class="scene">${raw(MARK_BIG)}
@@ -23,7 +23,7 @@ route('/', async () => {
       <div><h2>Durante</h2><p>A sala de vídeo abre no próprio navegador, com sala de espera e sem gravação. O vídeo vai criptografado de um aparelho ao outro, e você anota a evolução ao lado.</p></div>
       <div><h2>Depois</h2><p>A evolução fica no prontuário. Declaração, relatório, laudo e encaminhamento saem em PDF com a estrutura que o CFP pede.</p></div>
     </section>
-    <section class="sigilo"><div><h2>Quem lê o prontuário</h2><p>Só você. Nem a administração do sistema consegue abrir suas anotações, documentos ou dados dos pacientes: a regra está no banco de dados.</p></div>
+    <section class="sigilo"><div><h2>Quem lê o prontuário</h2><p>Só você, a não ser que você mesmo(a) peça para compartilhar com um colega e a administração aprove. Nem a administração do sistema consegue abrir suas anotações, documentos ou dados dos pacientes: a regra está no banco de dados.</p></div>
       <ul><li>${icon('lock')}<span><b>Prontuário e anotações restritas separados</b>, como orienta a Resolução CFP nº 1/2009.</span></li>
       <li>${icon('note')}<span><b>Diário de humor</b> que o paciente escreve entre as sessões e você acompanha em gráfico.</span></li>
       <li>${icon('shield')}<span><b>Contrato online</b> no formato da Resolução CFP nº 9/2024, com data e versão do aceite.</span></li></ul></section>
@@ -35,35 +35,24 @@ route('/', async () => {
 route('/entrar', async (_, q) => {
   if (q.get('aba') === '1') { try { if (!TAB.on()) { sessionStorage.setItem('psi_tab', '1'); S.ready = false; S.user = null; await loadSession(true); } } catch { } }
   if (S.user) { go(q.get('volta') || homeOf()); return ''; }
-  if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
-  const aviso = q.get('cadastro') === 'pendente' ? 'Cadastro recebido! ' + approvalMessage('pendente') : q.get('aviso') ? approvalMessage(q.get('aviso')) : '';
+  if (q.get('paciente')) { go('#/criar-conta?paciente=1'); return ''; }
+  if (q.get('aviso')) LOGIN.aviso = approvalMessage(q.get('aviso'));
   return html`<div class="authbox card">
-    <div class="center">${sysLogo('authlogo')}</div>
-    <h1>Entrar</h1>${aviso ? html`<div class="termo warnbox" role="alert">${aviso}</div>` : ''}${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
-    <form data-form="login" class="stack">
-      <input type="hidden" name="volta" value="${q.get('volta') || ''}">
-      <label class="fl">E-mail<input class="in" name="email" type="email" required autocomplete="email"></label>
-      <label class="fl">Senha<input class="in" name="password" type="password" required autocomplete="current-password"></label>
-      <div class="formerr hidden"></div>
-      <button class="btn primary block">Entrar</button>
-    </form>
-    <p class="small muted">Esqueceu a senha? Paciente: fale com o consultório, que redefine na hora. Psicólogo(a): fale com o suporte${SYS.support_whatsapp || SYS.contact_email ? html`: <a href="mailto:${SYS.contact_email}">${SYS.contact_email}</a>` : ''}.</p>
-    <hr>
-    <h2>Sou paciente novo</h2>
-    <p class="small muted">O cadastro é feito pela página do seu(sua) psicólogo(a). Cole aqui o link que ele enviou (ou só o final dele):</p>
-    <form data-form="findClinic" class="row"><input class="in grow" name="slug" required placeholder="ex.: …/#/m/dra-ana ou dra-ana"><button class="btn primary">Continuar</button></form>
-    <hr>
-    <p class="small">É psicóloga ou psicólogo e ainda não tem conta? <a href="#/criar-conta">Crie seu consultório</a>.</p>
+    <div class="center">${sysLogo('authlogo')}</div>${loginTabs('entrar')}
+    <h1>Entrar</h1>${TAB.on() ? html`<p class="tiny muted">Login só nesta aba: as outras abas continuam com a conta delas.</p>` : ''}
+    ${loginBox({ volta: q.get('volta') || '' })}
   </div>`;
 });
-onForm('login', async d => { await Auth.login(d.email, d.password); toast('Bem-vindo(a)!', 'ok'); go(d.volta || homeOf()); });
 
 /* ---------- criar consultório (psicólogo(a)) ---------- */
-route('/criar-conta', async () => {
+route('/criar-conta', async (_, q) => {
   if (S.user) { go(homeOf()); return ''; }
+  if (q.get('paciente')) after(() => { const f = document.querySelector('[data-form=findClinic] input'); f?.scrollIntoView({ block: 'center' }); f?.focus(); });
   return html`<div class="authbox card wide">
-    <div class="center">${sysLogo('authlogo')}</div>
-    <h1>Crie seu consultório online</h1><p class="muted small">O administrador confere e registra o seu CRP antes de liberar o acesso. Se já quiser informar o número, ajuda a agilizar.</p>
+    <div class="center">${sysLogo('authlogo')}</div>${loginTabs('cadastro')}
+    <div class="termo"><h2>Sou paciente</h2><p class="small">Cole o link que o(a) seu(sua) psicólogo(a) enviou, ou só o final dele. Já tem conta? <a href="#/entrar">Entre aqui</a>.</p>
+      <form data-form="findClinic" class="row"><input class="in grow" name="slug" required placeholder="ex.: …/#/m/ana-lima ou ana-lima"><button class="btn primary">Continuar</button></form></div>
+    <h1>Sou psicólogo(a)</h1><p>Crie seu consultório online.</p><p class="muted small">O administrador confere e registra o seu CRP antes de liberar o acesso. Se já quiser informar o número, ajuda a agilizar.</p>
     <form data-form="signupDoctor" class="grid g2 collapse">
       <label class="fl">Seu nome completo<input class="in" name="doctor_name" required autocomplete="name"></label>
       <label class="fl">CRP (opcional)<input class="in" name="council" placeholder="03/12345" pattern="(CRP\\s*)?[0-9]{2}\\s*/\\s*[0-9]{3,6}" title="Região e número, por exemplo 03/12345"></label>
@@ -71,8 +60,8 @@ route('/criar-conta', async () => {
       <label class="fl">Nome do consultório (opcional)<input class="in" name="clinic_name"></label>
       <label class="fl">WhatsApp<input class="in" name="whatsapp" inputmode="tel" required placeholder="(75) 99999-9999"></label>
       <label class="fl">E-mail de acesso<input class="in" name="email" type="email" required autocomplete="email"></label>
-      <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
+      ${pwField('Senha (mín. 8 caracteres)', 'password', 'new-password', 8)}
+      ${pwField('Repita a senha', 'password2', 'new-password', 8)}
       <label class="chk span2"><input type="checkbox" name="ok" required> Li e aceito os <a href="/termos" target="_blank">termos de uso</a> e a <a href="/privacidade" target="_blank">política de privacidade</a> (LGPD) do ${SYS.system_name}.</label>
       <div class="formerr hidden span2"></div>
       <button class="btn primary block span2">Enviar cadastro</button>
@@ -83,10 +72,8 @@ route('/criar-conta', async () => {
 onForm('signupDoctor', async d => {
   if (d.password !== d.password2) throw new Error('As senhas não conferem.');
   if (onlyDigits(d.whatsapp).length < 10) throw new Error('Informe o WhatsApp com DDD.');
-  await db.fn('conta', { action: 'signup_medico', ...d });
-  clearSession();
-  
-  go('#/entrar?cadastro=pendente');
+  const r = await db.fn('conta', { action: 'signup_medico', ...d }); LOGIN.slug = '';
+  voltarAoLogin({ email: d.email, r, aviso: 'Cadastro recebido! ' + approvalMessage('pendente') });
 });
 
 /* ---------- página pública do(a) psicólogo(a) + agendamento ---------- */
@@ -146,7 +133,7 @@ route('/m/:slug', async ({ slug }, q) => {
 async function bookingStep(c, type, sel) {
   if (!S.user) return html`<div class="card"><h2>Falta pouco: identifique-se</h2><p class="small muted">Primeira vez? Crie sua conta grátis. Já tem conta (inclusive de outro consultório daqui)? Basta entrar.</p>
     <div class="grid g2 collapse">
-      <form data-form="pubSignup" class="stack"><h3>Criar conta</h3><input type="hidden" name="back" value="${location.hash}">
+      <form data-form="pubSignup" class="stack"><h3>Criar conta</h3><input type="hidden" name="back" value="${location.hash}"><input type="hidden" name="slug" value="${c.slug}">
         <label class="fl">Nome completo<input class="in" name="name" required></label>
         <label class="fl">E-mail<input class="in" name="email" type="email" required></label>
         <label class="fl">Senha (mín. 8)<input class="in" name="password" type="password" minlength="8" required></label>
@@ -179,7 +166,7 @@ async function bookingStep(c, type, sel) {
       <button class="btn primary lg block">Confirmar agendamento</button>
     </form></div>`;
 }
-onForm('pubSignup', async d => { await db.fn('conta', { action: 'signup_paciente', name: d.name, email: d.email, password: d.password }); await Auth.login(d.email, d.password); toast('Conta criada!', 'ok'); go(d.back); router(); });
+onForm('pubSignup', async d => { const r = await db.fn('conta', { action: 'signup_paciente', name: d.name, email: d.email, password: d.password }); LOGIN.slug = d.slug; voltarAoLogin({ email: d.email, r, aviso: 'Conta criada! Entre para terminar o agendamento.', para: '#/m/' + d.slug + '/entrar?volta=' + encodeURIComponent(d.back) }); });
 onForm('pubLogin', async d => { await Auth.login(d.email, d.password); go(d.back); router(); });
 onForm('pubBook', async d => {
   if (!cpfValid(d.cpf)) throw new Error('CPF inválido. Confira os números.');
@@ -212,8 +199,8 @@ route('/m/:slug/cadastro', async ({ slug }, q) => {
       ${extraFields()}
       ${logged ? html`<label class="fl">E-mail de acesso<input class="in" value="${S.user.email}" readonly></label>` : html`
       <label class="fl">E-mail<input class="in" name="email" type="email" required autocomplete="email"></label>
-      <label class="fl">Senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>`}
+      ${pwField('Senha (mín. 8 caracteres)', 'password', 'new-password', 8)}
+      ${pwField('Repita a senha', 'password2', 'new-password', 8)}`}
       <label class="chk span2"><input type="checkbox" name="lgpd" required> Autorizo o uso dos meus dados pelo consultório para o meu atendimento, conforme a LGPD (Lei 13.709/2018).</label>
       <div class="formerr hidden span2"></div>
       <button class="btn primary lg span2">Criar meu cadastro</button>
@@ -225,8 +212,9 @@ onForm('patSignup', async d => {
   if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.');
   if (!S.user) {
     if (d.password !== d.password2) throw new Error('As senhas não conferem.');
-    await db.fn('conta', { action: 'signup_paciente', name: d.name, email: d.email, password: d.password });
-    await Auth.login(d.email, d.password);
+    const r = await db.fn('conta', { action: 'signup_paciente', name: d.name, email: d.email, password: d.password, slug: d.slug, cpf: d.cpf, birth: d.birth, phone: d.phone, extra: extraOf(d) }); LOGIN.slug = d.slug;
+    voltarAoLogin({ email: d.email, r, aviso: 'Cadastro feito! Entre para escolher o horário.', para: '#/m/' + d.slug + '/entrar?volta=' + encodeURIComponent(d.volta || '#/m/' + d.slug) });
+    return;
   }
   await db.rpc('save_my_patient', { p_slug: d.slug, p_name: d.name, p_cpf: d.cpf, p_birth: d.birth, p_phone: d.phone, p_extra: extraOf(d) });
   await loadSession(true);
@@ -248,28 +236,22 @@ route('/ativar/:token', async ({ token }) => {
     <p>Olá, <b>${v.name}</b>! O ${c.name}${c.doctor_name ? ' (' + c.doctor_name + ')' : ''} fez o seu cadastro para atendimento online.</p>
     <p class="small muted">Seu e-mail de acesso: <b>${v.email}</b>. Agora é só criar a sua senha.</p>
     <form data-form="ativar" class="stack"><input type="hidden" name="token" value="${token}"><input type="hidden" name="slug" value="${c.slug}">
-      <label class="fl">Crie uma senha (mín. 8 caracteres)<input class="in" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label class="fl">Repita a senha<input class="in" name="password2" type="password" minlength="8" required autocomplete="new-password"></label>
+      ${pwField('Crie uma senha (mín. 8 caracteres)', 'password', 'new-password', 8)}
+      ${pwField('Repita a senha', 'password2', 'new-password', 8)}
       <label class="chk"><input type="checkbox" name="lgpd" required> Confirmo meus dados e autorizo o uso deles pelo consultório para o meu atendimento, conforme a LGPD (Lei 13.709/2018).</label>
-      <div class="formerr hidden"></div><button class="btn primary lg block">Validar e entrar</button></form>`);
+      <div class="formerr hidden"></div><button class="btn primary lg block">Validar cadastro</button></form>`);
 }, { shell: false });
 onForm('ativar', async d => {
   if (d.password !== d.password2) throw new Error('As senhas não conferem.');
   const r = await db.fn('conta', { action: 'ativar', token: d.token, password: d.password, lgpd: !!d.lgpd });
-  await Auth.login(r.email, d.password);
-  toast('Cadastro validado! Bem-vindo(a).', 'ok');
-  go('#/minha-area');
+  LOGIN.slug = d.slug; voltarAoLogin({ email: r.email, aviso: 'Cadastro validado! Entre com a senha que você acabou de criar.', para: '#/m/' + d.slug + '/entrar' });
 });
 
-route('/m/:slug/entrar', async ({ slug }) => {
+route('/m/:slug/entrar', async ({ slug }, q) => {
   const c = await pubClinic(slug); if (!c) { go('#/entrar'); return ''; }
   applyBrand(c);
-  if (S.user) { go('#/minha-area'); return ''; }
+  if (S.user) { go(q.get('volta') || '#/minha-area'); return ''; }
   return pubFrame(c, html`<div class="authbox card"><h1>Área do paciente</h1><p class="small muted">${c.name}</p>
-    <form data-form="login" class="stack"><input type="hidden" name="volta" value="#/minha-area">
-      <label class="fl">E-mail<input class="in" name="email" type="email" required></label>
-      <label class="fl">Senha<input class="in" name="password" type="password" required></label>
-      <div class="formerr hidden"></div><button class="btn primary block">Entrar</button></form>
-    <p class="small muted">Esqueceu a senha? Fale com o consultório${c.whatsapp ? html` pelo <a href="${waLink(c.whatsapp, 'Olá! Esqueci a senha da área do paciente.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}.</p>
+    ${loginBox({ volta: q.get('volta') || '#/minha-area', slug: c.slug })}
     <a class="btn block" href="#/m/${c.slug}/cadastro">${icon('plus')} Sou paciente novo: quero me cadastrar</a></div>`);
 }, { shell: false });

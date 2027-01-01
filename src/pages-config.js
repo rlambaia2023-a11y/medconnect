@@ -25,7 +25,7 @@ route('/meu-consultorio', async () => {
       <label class="fl">E-mail de contato<input class="in" name="email" type="email" value="${c.email || ''}"></label>
       <label class="fl">Endereço do link<div class="slugin"><span class="tiny">${location.host}/#/m/</span><input class="in" name="slug" required pattern="[a-z0-9][a-z0-9\\-]{2,40}" value="${c.slug}"></div></label>
       <div class="formerr hidden span2"></div><button class="btn primary span2">Salvar</button></form></div>
-    <div class="card"><h2>Minha senha</h2><button class="btn" data-act="pwMine">${icon('lock')} Trocar minha senha</button></div>`;
+    ${segCard()}`;
 }, { need: 'staff' });
 act('upBrand', async el => {
   const f = await pickFile('image/png,image/jpeg,image/svg+xml,image/webp'); if (!checkFile(f, 5)) return;
@@ -132,7 +132,7 @@ onForm('saveContract', async d => { if (d.contract_text.trim().length < 200) thr
 
 /* ---------- administração (master): psicólogos, identidade, textos, acessos. Nunca conteúdo clínico ---------- */
 const CADASTRO_CFP = 'https://cadastro.cfp.org.br/';
-const ADM_ABAS = [['#/master', 'Psicólogos'], ['#/master/identidade', 'Identidade e cores'], ['#/master/textos', 'Textos e rodapé'], ['#/auditoria', 'Quem entrou'], ['#/master/alteracoes', 'Alterações'], ['#/master/conta', 'Minha conta']];
+const ADM_ABAS = [['#/master', 'Psicólogos'], ['#/master/identidade', 'Identidade e cores'], ['#/master/textos', 'Textos e rodapé'], ['#/master/compartilhamentos', 'Compartilhamentos'], ['#/auditoria', 'Quem entrou'], ['#/master/alteracoes', 'Alterações'], ['#/master/conta', 'Minha conta']];
 const admHead = (on, extra = '') => html`<div class="pagehead"><h1>Administração</h1>${extra}</div><nav class="seg tabs" aria-label="Administração">${ADM_ABAS.map(([h, l]) => html`<a class="${h === on ? 'on' : ''}" href="${h}">${l}</a>`)}</nav>`;
 const PSI_SIT = { pendente: ['aguardando aprovação', 'warn'], recusado: ['recusado', 'bad'], ativo: ['ativo', 'ok'], suspenso: ['suspenso', 'bad'] };
 const psiSit = c => c.approval !== 'aprovado' ? c.approval : c.plan_status;
@@ -258,7 +258,7 @@ route('/master/alteracoes', async () => {
 }, { need: 'master', nav: 'master' });
 
 /* ---------- minha conta ---------- */
-route('/master/conta', async () => html`${admHead('#/master/conta')}<div class="card"><h2>Conta da administração</h2><p>E-mail: <b>${S.user.email}</b></p><button class="btn primary" data-act="pwMine">${icon('lock')} Trocar minha senha</button><p class="tiny muted">O e-mail da administração é fixo por segurança. O e-mail de contato que aparece no site você muda em Identidade e cores.</p></div>`, { need: 'master', nav: 'master' });
+route('/master/conta', async () => html`${admHead('#/master/conta')}<div class="card"><h2>Conta da administração</h2><p>E-mail: <b>${S.user.email}</b></p><p class="tiny muted">O e-mail da administração é fixo por segurança. O e-mail de contato que aparece no site você muda em Identidade e cores.</p></div>${segCard()}`, { need: 'master', nav: 'master' });
 act('pwMine', () => { modal('Trocar minha senha', String(html`<form data-form="pwMineSave" class="stack"><label class="fl">Senha atual<input class="in" type="password" name="atual" required autocomplete="current-password"></label><label class="fl">Senha nova (mín. 8 caracteres)<input class="in" type="password" name="nova" required minlength="8" autocomplete="new-password"></label><label class="fl">Repita a senha nova<input class="in" type="password" name="nova2" required minlength="8" autocomplete="new-password"></label><div class="formerr hidden"></div><button class="btn primary block">Trocar senha</button></form>`)); });
 onForm('pwMineSave', async d => {
   if (d.nova !== d.nova2) throw new Error('As senhas novas não são iguais.'); if (d.nova === d.atual) throw new Error('Escolha uma senha diferente da atual.');
