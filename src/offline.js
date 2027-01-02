@@ -119,6 +119,7 @@ const Cache = {
   async _all(t) { const l = await IDB.tx('rows', 'readonly', s => IDB.req(s.index('t').getAll(t))); return (await Promise.all(l.map(async o => { try { return { ...o, row: o.x ? await Vault.open(o.x) : o.row }; } catch { return null; } }))).filter(Boolean); },
   async _put(puts, dels = [], extra = null) {
     const recs = await Promise.all(puts.map(async ({ t, row, pending }) => { const id = String(rowKey(t, row)); return { k: t + '|' + id, t, id, x: await Vault.seal(row), pending: !!pending }; }));
+    if (!AUTH.get()) return; // saiu no meio: nada fica gravado
     return IDB.tx(extra ? ['rows', ...extra.stores] : 'rows', 'readwrite', (s, ...o) => { recs.forEach(x => s.put(x)); dels.forEach(k => s.delete(k)); extra?.fn(...o); });
   },
   putRows(t, rows, q = {}) {
@@ -126,6 +127,7 @@ const Cache = {
     /* lista cheia (1000) pode estar cortada pelo servidor: não serve para apagar o que não veio */
     const keys = new Set(rows.map(r => String(rowKey(t, r)))), reconcile = !q.limit && !q.or && q.select === undefined && rows.length < 1000;
     return lock(async () => {
+      if (!AUTH.get()) return; // resposta que chegou depois de sair não fica no aparelho
       const old = await Cache._all(t), byK = new Map(old.map(o => [o.id, o]));
       await Cache._put(rows.map(r => { const o = byK.get(String(rowKey(t, r))); return { t, row: { ...(o?.row || {}), ...r }, pending: o?.pending }; }),
         reconcile ? old.filter(o => !o.pending && !keys.has(o.id) && offMatch(o.row, q)).map(o => o.k) : []);

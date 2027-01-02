@@ -268,21 +268,34 @@ Deno.serve(async (req) => {
     }
     if (b.action === "criar_paciente") {
       const clinicId = String(b.clinic_id || "");
-      const me = await staffOf(req, clinicId);
-      if (!me) return fail("Sem permissão.", 403);
+      const staff = await staffOf(req, clinicId), master = staff ? null : await masterOf(req), me = staff || master;
+      if (!me || (master && !await clinicIsApproved(clinicId))) return fail("Sem permissão.", 403);
       const name = String(b.name || "").trim(), cpf = String(b.cpf || "").replace(/\D/g, ""), phone = String(b.phone || "").replace(/\D/g, "");
       if (name.length < 5 || !name.includes(" ")) return fail("Informe o nome completo.");
       if (cpf.length !== 11) return fail("CPF inválido.");
       if (!b.birth_date) return fail("Informe a data de nascimento.");
       if (phone.length < 10) return fail("Informe o celular com DDD.");
-      if (!emailOk(email)) return fail("E-mail inválido.");
+      if (!emailOk(email) && !(master && b.acesso === false && !email)) return fail("E-mail inválido.");
       const minor = new Date(b.birth_date) > new Date(new Date().setFullYear(new Date().getFullYear() - 18));
       if (minor && (!String(b.guardian_name || "").trim().includes(" ") || dig(b.guardian_cpf).length !== 11)) return fail("Paciente menor de 18 anos: informe nome e CPF do responsável legal.");
-      const extra = { social_name: b.social_name || null, emergency_name: b.emergency_name || null, emergency_phone: dig(b.emergency_phone) || null, session_city: b.session_city || null, guardian_name: minor ? b.guardian_name : null, guardian_cpf: minor ? dig(b.guardian_cpf) : null, guardian_phone: minor ? dig(b.guardian_phone) || null : null };
+      const perfil: Record<string, string | null> = {};
+      for (const k of ["gender", "marital_status", "occupation", "education", "address", "district", "city", "uf", "referral", "notes", "cep"]) perfil[k] = String(b[k] || "").trim().slice(0, k === "notes" ? 2000 : 200) || null;
+      const extra = { ...perfil, social_name: b.social_name || null, emergency_name: b.emergency_name || null, emergency_phone: dig(b.emergency_phone) || null, session_city: b.session_city || null, guardian_name: minor ? b.guardian_name : null, guardian_cpf: minor ? dig(b.guardian_cpf) : null, guardian_phone: minor ? dig(b.guardian_phone) || null : null };
       const dupe = (await admin.from("patients").select("id").eq("clinic_id", clinicId).eq("cpf", cpf).maybeSingle()).data;
       if (dupe) return fail("Já existe um paciente com esse CPF neste consultório.");
       const { data: clinic } = await admin.from("clinics").select("*").eq("id", clinicId).single();
       let userId: string | null = (await admin.rpc("user_id_by_email", { p_email: email })).data || null;
+      // cadastro feito pela administração: avisa quem atende e nunca devolve o link, que daria entrada na área do paciente
+      const avisa = async (pid: string, sent: boolean) => {
+        await admin.from("notifications").insert({ clinic_id: clinicId, kind: "paciente", text: `A administração cadastrou ${name}.${sent ? "" : " Envie o link de acesso pela ficha."}`, link: "#/paciente/" + pid });
+        await registrar(master, "paciente_cadastrado", clinicId, "");
+        return out({ ok: true, email_sent: sent });
+      };
+      if (master && b.acesso === false) {
+        const { data: p0, error: e0 } = await admin.from("patients").insert({ clinic_id: clinicId, name, cpf, birth_date: b.birth_date, phone, email: email || null, ...extra }).select("id").single();
+        if (e0) throw new Error(e0.message);
+        return avisa(p0.id, false);
+      }
       let linked = false;
       if (userId) {
         linked = true;
@@ -294,9 +307,11 @@ Deno.serve(async (req) => {
       if (linked) {
         const link = `${SITE}/#/m/${clinic.slug}/entrar`;
         const sent = await sendEmail(email, name, `${clinic.name}: seu acesso`, `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>${esc(clinic.name)}</h2><p>Olá, ${esc(name.split(" ")[0])}! O consultório ${esc(clinic.name)} adicionou você aos pacientes dele. Entre com o e-mail e a senha que você já usa aqui:</p><p><a href="${link}">${link}</a></p></div>`);
+        if (master) return avisa(p.id, sent);
         return out({ ok: true, patient_id: p.id, linked, link, email_sent: sent });
       }
       const inv = await makeInvite(clinic, p, userId!, me.id);
+      if (master) return avisa(p.id, inv.email_sent);
       return out({ ok: true, patient_id: p.id, linked, ...inv });
     }
     if (b.action === "reenviar_convite") {

@@ -224,6 +224,7 @@ const Auth = {
   },
   /* mesma conferência para senha e biometria: conta pendente, recusada ou suspensa não passa */
   async finish(d, origem) {
+    await Auth._wipe;
     Auth.save(d); await loadSession(true);
     const blocked = !S.master && S.member ? approvalBlocked(S.clinic) : null;
     if (blocked) {
@@ -239,7 +240,7 @@ const Auth = {
     if (Auth._ref) return Auth._ref;
     const a = AUTH.get(); if (!a?.refresh_token) return Promise.resolve(false);
     Auth._ref = (async () => {
-      try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); Auth.save(d); return true; }
+      try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); if (AUTH.get()?.refresh_token !== a.refresh_token) return !!AUTH.get(); Auth.save(d); return true; } // saiu enquanto renovava: não volta a entrar
       catch (e) {
         if (AUTH.get()?.refresh_token && AUTH.get().refresh_token !== a.refresh_token) return true; // outra aba já renovou
         if (!e.net) AUTH.del(); return false;
@@ -248,15 +249,35 @@ const Auth = {
     })();
     return Auth._ref;
   },
-  async logout() { try { await Promise.race([registrarAuditoria('logout', { origem: 'sair' }), new Promise(r => setTimeout(r, 700))]); } catch { } try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } await wipeLocal(); AUTH.del(); LS.del('psi_sess'); LS.del('psi_sess_tab'); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
+  _wipe: null,
+  /* sair: a tela de entrar aparece na hora; avisar o servidor e apagar a cópia do aparelho seguem por trás, sem ninguém esperar */
+  logout() {
+    /* a tela muda primeiro; o texto digitado no último instante termina de ser salvo por trás, e só então o acesso é apagado */
+    const tk = AUTH.get()?.access_token, name = 'psicuidar_off_' + IDB.uid(), d = IDB._name === name ? IDB._db : null, falta = Object.keys(SAVE_T).length ? flushSaves() : null;
+    if (tk) registrarAuditoria('logout', { origem: 'sair' });
+    const fim = () => { if (tk) fetch(CFG.url + '/auth/v1/logout?scope=local', { method: 'POST', keepalive: true, headers: { apikey: CFG.key, Authorization: 'Bearer ' + tk } }).catch(() => { }); };
+    if (falta) LS.set('psi_saindo', 1); else { AUTH.del(); fim(); }
+    Auth.saiu(!!falta);
+    return Auth._wipe = (async () => { if (falta) { await falta.catch(() => { }); AUTH.del(); LS.del('psi_saindo'); fim(); } await wipeLocal(name, d); })();
+  },
+  saiu(manter) { const a = manter ? AUTH.get() : null; clearSession(); if (a) AUTH.set(a); document.body.classList.remove('menu-open'); Object.assign(LOGIN, { email: '', aviso: '', slug: '' }); history.replaceState(null, '', '#/entrar'); router(); },
 };
 /* dados sigilosos: ao sair, a cópia offline deste aparelho é apagada (menos se ainda houver algo por enviar) */
-async function wipeLocal() {
-  try { if (await Sync.count()) return; const n = IDB._name || 'psicuidar_off_' + IDB.uid(); IDB._db?.close(); IDB._db = null; IDB._name = ''; Vault._k = null; await new Promise(r => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => r(); }); } catch { }
+async function wipeLocal(name = 'psicuidar_off_' + IDB.uid(), d = IDB._name === name ? IDB._db : null) {
+  try {
+    await LOCKP; d ||= await new Promise((r, x) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); q.onerror = () => x(q.error); });
+    if (d.objectStoreNames.contains('outbox')) { const t = d.transaction(['outbox', 'failed']); if (await IDB.req(t.objectStore('outbox').count()) + await IDB.req(t.objectStore('failed').count())) return; }
+    d.close(); if (IDB._db === d) { IDB._db = null; IDB._name = ''; Vault._k = null; }
+    indexedDB.deleteDatabase('psicuidar_off_anon');
+    await new Promise(r => { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = q.onblocked = () => r(); });
+  } catch { }
 }
+/* saiu em uma aba: as outras abas da mesma conta também voltam para a tela de entrar */
+window.addEventListener('storage', e => { if (e.key === 'psi_auth' && !e.newValue && S.user && !TAB.on()) Auth.saiu(); });
 async function loadSession(force) {
   if (S.ready && !force) return;
   S.ready = true;
+  if (!force && LS.get('psi_saindo')) { if (AUTH.get()) Auth._wipe = wipeLocal(); AUTH.del(); LS.del('psi_saindo'); } // página fechada no meio da saída: continua fora
   if (!AUTH.get()) return;
   const sessKey = () => 'psi_sess' + (TAB.on() ? '_tab' : '');
   try { S.user = await db.req('/auth/v1/user'); }

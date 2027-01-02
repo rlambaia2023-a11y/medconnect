@@ -1,7 +1,7 @@
 import json, pathlib, hashlib, base64
 root = pathlib.Path(__file__).resolve().parent.parent
 src = root / 'src'
-FILES = ['core.js', 'offline.js', 'shell.js', 'pages-login.js', 'pages-public.js', 'pages-patient.js', 'pages-staff.js', 'pages-clinico.js', 'pages-share.js', 'pages-config.js', 'pages-auditoria.js', 'pages-room.js', 'pages-test.js']
+FILES = ['core.js', 'offline.js', 'shell.js', 'pages-login.js', 'pages-public.js', 'pages-patient.js', 'pages-staff.js', 'pages-paciente-form.js', 'pages-clinico.js', 'pages-share.js', 'pages-config.js', 'pages-auditoria.js', 'pages-room.js', 'pages-test.js']
 html = (src / 'index.html').read_text()
 css = (src / 'styles.css').read_text()
 js = '\n'.join((src / f).read_text() for f in FILES)

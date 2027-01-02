@@ -319,6 +319,9 @@ input,select,textarea{max-width:100%;min-width:0} input[type=date],input[type=ti
 .linkcard>.grow{flex:1 1 300px}
 @media (max-width:700px){.li.mrow>.grow{flex:1 1 calc(100% - 60px)} .li.mrow>.grow:first-child{flex-basis:100%} .li:has(>.icon:last-child)>.pill{order:5}}
 @media (max-width:600px){.pagehead>.row:first-child:has(>.iconbtn){flex-wrap:wrap;flex-basis:100%;row-gap:6px} .pagehead>.row:first-child>.iconbtn+*{flex:1 1 calc(100% - 64px)}}
+
+/* cadastro de paciente */
+.patform>.card{margin-bottom:14px} .patform .card h2{margin-bottom:12px} .req{color:var(--bad);font-style:normal} .cityuf{grid-template-columns:minmax(0,1fr) 104px} .formbar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 22%);padding:16px 0 calc(12px + var(--sb));z-index:5} .formbar .primary{flex:1 1 220px}
 </style>
 </head>
 <body>
@@ -551,6 +554,7 @@ const Auth = {
   },
   /* mesma conferência para senha e biometria: conta pendente, recusada ou suspensa não passa */
   async finish(d, origem) {
+    await Auth._wipe;
     Auth.save(d); await loadSession(true);
     const blocked = !S.master && S.member ? approvalBlocked(S.clinic) : null;
     if (blocked) {
@@ -566,7 +570,7 @@ const Auth = {
     if (Auth._ref) return Auth._ref;
     const a = AUTH.get(); if (!a?.refresh_token) return Promise.resolve(false);
     Auth._ref = (async () => {
-      try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); Auth.save(d); return true; }
+      try { const d = await db.req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: a.refresh_token } }, false); if (AUTH.get()?.refresh_token !== a.refresh_token) return !!AUTH.get(); Auth.save(d); return true; } // saiu enquanto renovava: não volta a entrar
       catch (e) {
         if (AUTH.get()?.refresh_token && AUTH.get().refresh_token !== a.refresh_token) return true; // outra aba já renovou
         if (!e.net) AUTH.del(); return false;
@@ -575,15 +579,35 @@ const Auth = {
     })();
     return Auth._ref;
   },
-  async logout() { try { await Promise.race([registrarAuditoria('logout', { origem: 'sair' }), new Promise(r => setTimeout(r, 700))]); } catch { } try { await db.req('/auth/v1/logout', { method: 'POST' }); } catch { } await wipeLocal(); AUTH.del(); LS.del('psi_sess'); LS.del('psi_sess_tab'); Object.assign(S, { user: null, clinic: null, pclinic: null, member: null, master: false, patients: [] }); applyBrand(null); go('#/'); },
+  _wipe: null,
+  /* sair: a tela de entrar aparece na hora; avisar o servidor e apagar a cópia do aparelho seguem por trás, sem ninguém esperar */
+  logout() {
+    /* a tela muda primeiro; o texto digitado no último instante termina de ser salvo por trás, e só então o acesso é apagado */
+    const tk = AUTH.get()?.access_token, name = 'psicuidar_off_' + IDB.uid(), d = IDB._name === name ? IDB._db : null, falta = Object.keys(SAVE_T).length ? flushSaves() : null;
+    if (tk) registrarAuditoria('logout', { origem: 'sair' });
+    const fim = () => { if (tk) fetch(CFG.url + '/auth/v1/logout?scope=local', { method: 'POST', keepalive: true, headers: { apikey: CFG.key, Authorization: 'Bearer ' + tk } }).catch(() => { }); };
+    if (falta) LS.set('psi_saindo', 1); else { AUTH.del(); fim(); }
+    Auth.saiu(!!falta);
+    return Auth._wipe = (async () => { if (falta) { await falta.catch(() => { }); AUTH.del(); LS.del('psi_saindo'); fim(); } await wipeLocal(name, d); })();
+  },
+  saiu(manter) { const a = manter ? AUTH.get() : null; clearSession(); if (a) AUTH.set(a); document.body.classList.remove('menu-open'); Object.assign(LOGIN, { email: '', aviso: '', slug: '' }); history.replaceState(null, '', '#/entrar'); router(); },
 };
 /* dados sigilosos: ao sair, a cópia offline deste aparelho é apagada (menos se ainda houver algo por enviar) */
-async function wipeLocal() {
-  try { if (await Sync.count()) return; const n = IDB._name || 'psicuidar_off_' + IDB.uid(); IDB._db?.close(); IDB._db = null; IDB._name = ''; Vault._k = null; await new Promise(r => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => r(); }); } catch { }
+async function wipeLocal(name = 'psicuidar_off_' + IDB.uid(), d = IDB._name === name ? IDB._db : null) {
+  try {
+    await LOCKP; d ||= await new Promise((r, x) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); q.onerror = () => x(q.error); });
+    if (d.objectStoreNames.contains('outbox')) { const t = d.transaction(['outbox', 'failed']); if (await IDB.req(t.objectStore('outbox').count()) + await IDB.req(t.objectStore('failed').count())) return; }
+    d.close(); if (IDB._db === d) { IDB._db = null; IDB._name = ''; Vault._k = null; }
+    indexedDB.deleteDatabase('psicuidar_off_anon');
+    await new Promise(r => { const q = indexedDB.deleteDatabase(name); q.onsuccess = q.onerror = q.onblocked = () => r(); });
+  } catch { }
 }
+/* saiu em uma aba: as outras abas da mesma conta também voltam para a tela de entrar */
+window.addEventListener('storage', e => { if (e.key === 'psi_auth' && !e.newValue && S.user && !TAB.on()) Auth.saiu(); });
 async function loadSession(force) {
   if (S.ready && !force) return;
   S.ready = true;
+  if (!force && LS.get('psi_saindo')) { if (AUTH.get()) Auth._wipe = wipeLocal(); AUTH.del(); LS.del('psi_saindo'); } // página fechada no meio da saída: continua fora
   if (!AUTH.get()) return;
   const sessKey = () => 'psi_sess' + (TAB.on() ? '_tab' : '');
   try { S.user = await db.req('/auth/v1/user'); }
@@ -904,6 +928,7 @@ const Cache = {
   async _all(t) { const l = await IDB.tx('rows', 'readonly', s => IDB.req(s.index('t').getAll(t))); return (await Promise.all(l.map(async o => { try { return { ...o, row: o.x ? await Vault.open(o.x) : o.row }; } catch { return null; } }))).filter(Boolean); },
   async _put(puts, dels = [], extra = null) {
     const recs = await Promise.all(puts.map(async ({ t, row, pending }) => { const id = String(rowKey(t, row)); return { k: t + '|' + id, t, id, x: await Vault.seal(row), pending: !!pending }; }));
+    if (!AUTH.get()) return; // saiu no meio: nada fica gravado
     return IDB.tx(extra ? ['rows', ...extra.stores] : 'rows', 'readwrite', (s, ...o) => { recs.forEach(x => s.put(x)); dels.forEach(k => s.delete(k)); extra?.fn(...o); });
   },
   putRows(t, rows, q = {}) {
@@ -911,6 +936,7 @@ const Cache = {
     /* lista cheia (1000) pode estar cortada pelo servidor: não serve para apagar o que não veio */
     const keys = new Set(rows.map(r => String(rowKey(t, r)))), reconcile = !q.limit && !q.or && q.select === undefined && rows.length < 1000;
     return lock(async () => {
+      if (!AUTH.get()) return; // resposta que chegou depois de sair não fica no aparelho
       const old = await Cache._all(t), byK = new Map(old.map(o => [o.id, o]));
       await Cache._put(rows.map(r => { const o = byK.get(String(rowKey(t, r))); return { t, row: { ...(o?.row || {}), ...r }, pending: o?.pending }; }),
         reconcile ? old.filter(o => !o.pending && !keys.has(o.id) && offMatch(o.row, q)).map(o => o.k) : []);
@@ -1254,7 +1280,7 @@ for (const m of ['list', 'insert', 'upsert', 'update', 'remove']) { const off = 
 
 /* ===== PsiCuidar · moldura (topo, menu, sino) ===== */
 const NAV_STAFF = [
-  ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['compartilhados', 'user', 'Compartilhados'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'], ['testar-sala', 'video', 'Testar áudio e vídeo'],
+  ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['pacientes/novo', 'plus', 'Cadastrar paciente'], ['compartilhados', 'user', 'Compartilhados'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'], ['testar-sala', 'video', 'Testar áudio e vídeo'],
   ['-', 'Meu consultório'], ['meu-consultorio', 'brush', 'Marca e página'], ['servicos', 'tag', 'Sessões e valores'], ['horarios', 'clock', 'Horários'], ['contrato', 'file', 'Contrato terapêutico'], ['pagamentos', 'card', 'Regras de pagamento'],
 ];
 let NOTIF = { list: [], unread: 0, at: 0 };
@@ -1271,7 +1297,7 @@ function brandBlock() {
 }
 function shell(body, nav) {
   const staff = isStaff();
-  const key = String(nav).replace(/^\//, '').split('/')[0];
+  const key = nav === '/pacientes/novo' ? 'pacientes/novo' : String(nav).replace(/^\//, '').split('/')[0];
   const side = staff ? html`<nav class="side">
       ${NAV_STAFF.map(n => n[0] === '-' ? html`<div class="label">${n[1]}</div>` : html`<a href="#/${n[0]}" class="${key === n[0] ? 'on' : ''}">${icon(n[1])}<span>${n[2]}</span></a>`)}
       ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Administração</span></a><a href="#/auditoria" class="${key === 'auditoria' ? 'on' : ''}">${icon('shield')}<span>Quem entrou</span></a>` : ''}
@@ -1851,7 +1877,7 @@ route('/painel', async (_, q) => {
     [!!c.contract_reviewed_at, 'Revisar o contrato terapêutico', '#/contrato'],
   ];
   const todo = checklist.filter(x => !x[0]);
-  return html`<div class="pagehead"><h1>Olá, ${c.doctor_name.split(' ').slice(0, 2).join(' ')}</h1><a class="btn primary" href="#/agenda?novo=1">${icon('plus')} Nova sessão</a></div>
+  return html`<div class="pagehead"><h1>Olá, ${c.doctor_name.split(' ').slice(0, 2).join(' ')}</h1><div class="row"><a class="btn" href="#/pacientes/novo">${icon('user')} Cadastrar paciente</a><a class="btn primary" href="#/agenda?novo=1">${icon('plus')} Nova sessão</a></div></div>
     ${q.get('novo') ? html`<div class="card hi"><h2>Seu consultório online está criado</h2><p>Siga os passos abaixo para deixar a página com a sua cara e comece a divulgar o link.</p></div>` : ''}
     <div class="card linkcard"><div class="grow"><div class="small muted">Seu link de agendamento</div><b class="lnk">${pageLink()}</b></div>
       <div class="row"><button class="btn sm" data-act="copy" data-text="${pageLink()}">${icon('copy')} Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Agende sua sessão online comigo: ' + pageLink())}">${icon('wa')} Enviar</a><a class="btn sm" href="#/m/${c.slug}" target="_blank">${icon('ext')} Abrir</a></div></div>
@@ -1979,8 +2005,8 @@ const DOCK = KIND;
 const docRow = d => html`<div class="li"><span class="fi2">${icon('file')}</span><span class="grow"><span class="t">${d.title}</span><span class="tiny muted">${DOCK[d.kind]} · ${d.uploaded_by === 'paciente' ? 'enviado pelo paciente' : 'enviado ao paciente'} · ${fDT(d.created_at)}</span></span><button class="btn sm" data-act="openFile" data-path="${d.file_path}">Abrir</button><button class="iconbtn" data-act="docDel" data-id="${d.id}" data-path="${d.file_path}" aria-label="Excluir">${icon('trash')}</button></div>`;
 document.addEventListener('input', e => {
   if (e.target.id !== 'apNote') return;
-  clearTimeout(window.__noteT); const el = e.target; document.getElementById('noteSt').textContent = 'salvando…';
-  window.__noteT = setTimeout(async () => { try { await db.upsert('consult_notes', { appointment_id: el.dataset.id, clinic_id: S.clinic.id, text: el.value, updated_at: new Date().toISOString() }, 'appointment_id'); const s = document.getElementById('noteSt'); if (s) s.textContent = (Sync.offline ? 'salvo neste aparelho às ' : 'salvo às ') + fTime(new Date()); } catch (err) { toast(err.message, 'bad'); } }, 800);
+  const el = e.target, id = el.dataset.id, cid = S.clinic.id, text = el.value;
+  autosave('nota' + id, el, 'noteSt', () => db.upsert('consult_notes', { appointment_id: id, clinic_id: cid, text, updated_at: new Date().toISOString() }, 'appointment_id'));
 });
 act('apStatus', async el => {
   const s = el.dataset.s, L = { finalizada: 'Finalizar a sessão?', faltou: 'Marcar que o paciente faltou?', cancelado: 'Cancelar esta sessão? O horário volta a ficar livre.' };
@@ -2030,32 +2056,14 @@ act('docDel', async el => { if (!await confirmBox('Excluir este documento? O pac
 
 /* ---------- pacientes ---------- */
 route('/pacientes', async (_, q) => {
-  const busca = (q.get('q') || '').trim();
-  const list = await db.list('patients', { eq: { clinic_id: S.clinic.id }, order: 'name', ...(busca ? { or: `(name.ilike.*${busca.replace(/[,()*]/g, '')}*,social_name.ilike.*${busca.replace(/[,()*]/g, '')}*,phone.ilike.*${onlyDigits(busca) || 'x'}*,cpf.ilike.*${onlyDigits(busca) || 'x'}*)` } : {}), limit: 300 });
-  return html`<div class="pagehead"><h1>Pacientes</h1><button class="btn primary" data-act="patNew">${icon('plus')} Novo paciente</button></div>
-    <div class="card"><form class="row" onsubmit="event.preventDefault();location.hash='#/pacientes?q='+encodeURIComponent(this.q.value)"><input class="in grow" name="q" placeholder="Buscar por nome, CPF ou telefone" value="${busca}"><button class="btn">${icon('search')}</button></form>
-    ${list.length ? html`<div class="list">${list.map(p => html`<a class="li" href="#/paciente/${p.id}"><span class="av">${initials(pname(p))}</span><span class="grow"><span class="t">${pname(p)}</span><span class="tiny muted">${fPhone(p.phone)}</span></span>${p.validated_at ? '' : html`<span class="pill warn">aguardando validação</span>`}${icon('chev')}</a>`)}</div>` : html`<div class="empty">${icon('users')}<div>${busca ? 'Nenhum paciente encontrado.' : 'Os pacientes aparecem aqui assim que agendarem pela sua página.'}</div></div>`}</div>`;
+  const busca = (q.get('q') || '').trim(), arq = q.get('f') === 'arquivados', dg = onlyDigits(busca);
+  const all = await db.list('patients', { eq: { clinic_id: S.clinic.id }, order: 'name' }), norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), b = norm(busca);
+  const list = all.filter(p => (p.active === false) === arq && (!b || norm(p.name + ' ' + (p.social_name || '') + ' ' + (p.email || '')).includes(b) || (dg.length > 2 && (String(p.phone || '').includes(dg) || String(p.cpf || '').includes(dg))))), nArq = all.filter(p => p.active === false).length;
+  return html`<div class="pagehead"><div><h1>Pacientes</h1><span class="small muted">${all.length - nArq} ${all.length - nArq === 1 ? 'cadastrado' : 'cadastrados'}</span></div><a class="btn primary" href="#/pacientes/novo">${icon('plus')} Cadastrar paciente</a></div>
+    <div class="card">${nArq || arq ? html`<div class="seg"><a class="${arq ? '' : 'on'}" href="#/pacientes">Ativos</a><a class="${arq ? 'on' : ''}" href="#/pacientes?f=arquivados">Arquivados (${nArq})</a></div>` : ''}<form class="row" onsubmit="event.preventDefault();location.hash='#/pacientes?${arq ? 'f=arquivados&' : ''}q='+encodeURIComponent(this.q.value)"><input class="in grow" name="q" placeholder="Buscar por nome, CPF, telefone ou e-mail" value="${busca}"><button class="btn" aria-label="Buscar">${icon('search')}</button></form>
+    ${list.length ? html`<div class="list">${list.slice(0, 300).map(p => html`<a class="li" href="#/paciente/${p.id}"><span class="av">${initials(pname(p))}</span><span class="grow"><span class="t">${pname(p)}</span><span class="tiny muted">${[fPhone(p.phone), p.birth_date ? ageOf(p.birth_date) + ' anos' : '', p.session_city].filter(Boolean).join(' · ')}</span></span>${p.validated_at ? '' : html`<span class="pill warn">${p.user_id ? 'aguardando validação' : 'sem acesso ainda'}</span>`}${icon('chev')}</a>`)}</div>${list.length > 300 ? html`<p class="small muted">Mostrando 300 de ${list.length}. Use a busca para achar os outros.</p>` : ''}` : html`<div class="empty">${icon('users')}<div>${busca ? 'Nenhum paciente encontrado.' : arq ? 'Nenhum cadastro arquivado.' : 'Nenhum paciente ainda. Cadastre o primeiro ou envie a sua página de agendamento.'}</div>${busca || arq ? '' : html`<a class="btn primary" href="#/pacientes/novo">${icon('plus')} Cadastrar paciente</a>`}</div>`}</div>`;
 }, { need: 'staff' });
 
-act('patNew', () => modal('Cadastrar novo paciente', String(html`<form data-form="patNewSave" class="stack">
-  <label class="fl">Nome completo<input class="in" name="name" required></label>
-  <div class="grid g2 collapse"><label class="fl">CPF<input class="in" name="cpf" required inputmode="numeric"></label><label class="fl">Data de nascimento<input class="in" type="date" name="birth" required></label>
-  <label class="fl">Celular com WhatsApp<input class="in" name="phone" required inputmode="tel"></label><label class="fl">E-mail<input class="in" type="email" name="email" required></label>${extraFields()}</div>
-  <p class="small muted">${icon('send')} Assim que você salvar, o paciente recebe um <b>link de validação</b> por e-mail, e você envia o mesmo link pelo WhatsApp com um toque. Pelo link ele confirma os dados e cria a própria senha.</p>
-  <div class="formerr hidden"></div><button class="btn primary block">Cadastrar e enviar link</button></form>`)));
-onForm('patNewSave', async d => {
-  if (!cpfValid(d.cpf)) throw new Error('CPF inválido.');
-  if (onlyDigits(d.phone).length < 10) throw new Error('Informe o celular com DDD.');
-  const x = extraOf(d);
-  if (!navigator.onLine || Sync.offline) { /* sem internet: a ficha nasce no aparelho; o link de acesso é enviado depois, pela própria ficha */
-    const cpf = onlyDigits(d.cpf); if ((await db.list('patients', { eq: { clinic_id: S.clinic.id, cpf }, limit: 1 })).length) throw new Error('Já existe um paciente com esse CPF neste consultório.');
-    const p = await db.insert('patients', { clinic_id: S.clinic.id, name: d.name.trim(), cpf, birth_date: d.birth, phone: onlyDigits(d.phone), email: d.email.trim().toLowerCase(), ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v || null])) });
-    closeModal(); toast('Paciente salvo neste aparelho. Quando a internet voltar, toque em “Enviar link” na ficha.', 'ok'); go('#/paciente/' + p.id); return;
-  }
-  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: S.clinic.id, name: d.name, cpf: d.cpf, birth_date: d.birth, phone: d.phone, email: d.email, ...x });
-  closeModal();
-  inviteResult({ id: r.patient_id, name: d.name, phone: onlyDigits(d.phone), email: d.email }, r);
-});
 function inviteResult(p, r) {
   const first = p.name.split(' ')[0];
   const msg = r.linked
@@ -2076,15 +2084,6 @@ act('patInvite', async el => {
   const r = await db.fn('conta', { action: 'reenviar_convite', patient_id: p.id });
   inviteResult(p, r); router();
 });
-act('patEdit', async el => {
-  const p = await db.one('patients', { eq: { id: el.dataset.id } });
-  modal('Editar paciente', String(html`<form data-form="patSave" class="stack"><input type="hidden" name="id" value="${p.id}">
-    <label class="fl">Nome<input class="in" name="name" required value="${p.name}"></label><div class="grid g2 collapse"><label class="fl">WhatsApp<input class="in" name="phone" value="${fPhone(p.phone)}"></label><label class="fl">CPF<input class="in" name="cpf" value="${fCPF(p.cpf)}"></label>
-    <label class="fl">Nascimento<input class="in" type="date" name="birth_date" value="${p.birth_date || ''}"></label><label class="fl">E-mail${p.user_id ? ' (login do paciente)' : ''}<input class="in" name="email" type="email" value="${p.email || ''}" ${p.user_id ? 'readonly' : ''}></label></div>
-    <div class="grid g2 collapse">${extraFields(p)}</div>
-    <label class="fl">Observações administrativas<textarea class="in" name="notes" rows="2">${p.notes || ''}</textarea></label><div class="formerr hidden"></div><button class="btn primary block">Salvar</button></form>`));
-});
-onForm('patSave', async d => { await db.update('patients', { id: d.id }, { name: d.name.trim(), phone: onlyDigits(d.phone) || null, cpf: onlyDigits(d.cpf) || null, birth_date: d.birth_date || null, email: d.email || null, notes: d.notes || null, ...Object.fromEntries(Object.entries(extraOf(d)).map(([k, v]) => [k, v || null])) }); closeModal(); toast('Salvo.', 'ok'); router(); });
 act('patPw', async el => {
   const pw = await askText('Nova senha do paciente', 'Nova senha (mín. 8 caracteres)', { value: 'Psi' + Math.random().toString(36).slice(2, 8) + '!', ok: 'Definir senha' }); if (!pw) return;
   await db.fn('conta', { action: 'definir_senha', patient_id: el.dataset.id, password: pw });
@@ -2117,6 +2116,111 @@ route('/avaliacoes', async () => {
     <div class="grid g2" style="margin-bottom:14px"><div class="card kpi"><div class="l">Nota média</div><div class="v">${avg}</div></div><div class="card kpi"><div class="l">Respostas</div><div class="v">${fb.length}</div></div></div>
     <div class="card">${fb.length ? html`<div class="list">${fb.map(f => html`<a class="li" href="#/consulta/${f.appointment_id}"><span class="grow"><span class="t stars-t">${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</span><span class="small">${f.suggestion || ''}</span><span class="tiny muted">${fDT(f.created_at)}${f.ease ? ' · facilidade ' + f.ease + '/5' : ''}</span></span></a>`)}</div>` : html`<div class="empty">${icon('star')}<div>As avaliações aparecem aqui depois das sessões finalizadas.</div></div>`}</div>`;
 }, { need: 'staff' });
+
+/* ===== PsiCuidar · cadastro completo do paciente: psicólogo (novo e editar) e administração (só cadastrar, sem ver depois) ===== */
+const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+const ESCOL = ['Não alfabetizado(a)', 'Fundamental incompleto', 'Fundamental completo', 'Médio incompleto', 'Médio completo', 'Superior incompleto', 'Superior completo', 'Pós-graduação'];
+const ESTCIV = ['Solteiro(a)', 'Casado(a)', 'União estável', 'Separado(a) ou divorciado(a)', 'Viúvo(a)'];
+const GENERO = ['Mulher', 'Homem', 'Mulher trans', 'Homem trans', 'Não binário', 'Prefere não dizer'];
+const PERFIL_PAC = ['gender', 'marital_status', 'occupation', 'education', 'address', 'district', 'city', 'uf', 'referral', 'notes'];
+const optl = (l, v) => html`<option value="">Não informado</option>${[...l, ...(v && !l.includes(v) ? [v] : [])].map(x => html`<option value="${x}" ${x === v ? 'selected' : ''}>${x}</option>`)}`;
+function patientForm(p = {}, { form, psis = null, novo = true } = {}) {
+  const req = raw(novo ? '<i class="req" aria-hidden="true">*</i>' : '');
+  return html`<form data-form="${form}" class="patform" novalidate>${p.id ? html`<input type="hidden" name="id" value="${p.id}">` : ''}
+    <p class="small muted">${novo ? html`Os campos com ${req} são obrigatórios. O resto pode ficar para depois.` : 'Só o nome é obrigatório aqui. Os outros campos são conferidos quando preenchidos.'}</p>
+    ${psis ? html`<section class="card"><h2>Quem vai atender</h2><label class="fl"><span>Psicólogo(a) ${req}</span><select class="in" name="clinic_id" required><option value="">Escolha</option>${psis.map(c => html`<option value="${c.id}">${c.doctor_name}${c.council ? ' · ' + c.council : ''}</option>`)}</select></label></section>` : ''}
+    <section class="card"><h2>${icon('user')} Identificação</h2><div class="grid g2 collapse">
+      <label class="fl span2"><span>Nome completo ${req}</span><input class="in" name="name" required autocomplete="off" value="${p.name || ''}"></label>
+      <label class="fl">Nome social<input class="in" name="social_name" value="${p.social_name || ''}"></label>
+      <label class="fl"><span>CPF ${req}</span><input class="in" name="cpf" required inputmode="numeric" placeholder="000.000.000-00" value="${fCPF(p.cpf || '')}"></label>
+      <label class="fl"><span>Data de nascimento ${req}</span><input class="in" type="date" name="birth_date" required max="${ymd(new Date())}" value="${p.birth_date || ''}"></label>
+      <label class="fl">Gênero<select class="in" name="gender">${optl(GENERO, p.gender)}</select></label>
+      <label class="fl">Estado civil<select class="in" name="marital_status">${optl(ESTCIV, p.marital_status)}</select></label>
+      <label class="fl">Escolaridade<select class="in" name="education">${optl(ESCOL, p.education)}</select></label>
+      <label class="fl span2">Profissão ou ocupação<input class="in" name="occupation" maxlength="120" value="${p.occupation || ''}"></label></div>
+      <fieldset class="guardian ${isMinor(p.birth_date) ? '' : 'hidden'}" style="margin-top:14px"><legend>Responsável legal (paciente menor de 18 anos)</legend><div class="grid g2 collapse">
+        <label class="fl span2"><span>Nome completo do responsável ${req}</span><input class="in" name="guardian_name" value="${p.guardian_name || ''}"></label>
+        <label class="fl"><span>CPF do responsável ${req}</span><input class="in" name="guardian_cpf" inputmode="numeric" value="${fCPF(p.guardian_cpf || '')}"></label>
+        <label class="fl"><span>Telefone do responsável ${req}</span><input class="in" name="guardian_phone" inputmode="tel" value="${fPhone(p.guardian_phone || '')}"></label></div></fieldset></section>
+    <section class="card"><h2>${icon('phone')} Contato</h2><div class="grid g2 collapse">
+      <label class="fl"><span>Celular com WhatsApp ${req}</span><input class="in" name="phone" required inputmode="tel" placeholder="(75) 99999-9999" value="${fPhone(p.phone || '')}"></label>
+      <label class="fl"><span>E-mail ${novo ? raw('<i class="req mailreq">*</i>') : ''}</span><input class="in" type="email" name="email" value="${p.email || ''}"></label>
+      <label class="fl">CEP<input class="in" name="cep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="${(p.cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2')}"></label>
+      <label class="fl">Endereço e número<input class="in" name="address" maxlength="200" value="${p.address || ''}"></label>
+      <label class="fl">Bairro<input class="in" name="district" maxlength="100" value="${p.district || ''}"></label>
+      <div class="grid cityuf"><label class="fl">Cidade<input class="in" name="city" maxlength="100" value="${p.city || ''}"></label><label class="fl">Estado<select class="in" name="uf"><option value="">UF</option>${UFS.map(u => html`<option ${p.uf === u ? 'selected' : ''}>${u}</option>`)}</select></label></div></div></section>
+    <section class="card"><h2>${icon('heart')} Segurança no atendimento online</h2><p class="small muted">Se acontecer uma urgência durante a sessão, é com isto que o(a) psicólogo(a) consegue agir.</p><div class="grid g2 collapse">
+      <label class="fl"><span>Contato de emergência ${req}</span><input class="in" name="emergency_name" required placeholder="Nome e parentesco" value="${p.emergency_name || ''}"></label>
+      <label class="fl"><span>Telefone do contato ${req}</span><input class="in" name="emergency_phone" required inputmode="tel" value="${fPhone(p.emergency_phone || '')}"></label>
+      <label class="fl span2"><span>De qual cidade vai fazer as sessões ${req}</span><input class="in" name="session_city" required placeholder="Cidade e estado" value="${p.session_city || ''}"></label></div></section>
+    <section class="card"><h2>${icon('note')} Outras informações</h2><div class="grid g2 collapse">
+      <label class="fl span2">Como chegou até aqui<input class="in" name="referral" maxlength="120" placeholder="Ex.: indicação, Instagram, encaminhamento médico" value="${p.referral || ''}"></label>
+      <label class="fl span2">Observações do cadastro<textarea class="in" name="notes" rows="3" maxlength="2000" placeholder="Ex.: melhor horário para contato">${p.notes || ''}</textarea></label></div><p class="tiny muted">Não escreva informação clínica aqui. Ela vai na anamnese e no prontuário.</p></section>
+    ${novo ? html`<section class="card hi"><h2>${icon('send')} Acesso do paciente</h2><label class="chk"><input type="checkbox" name="acesso" checked> Preparar agora o acesso do paciente à área dele</label>
+      <p class="small muted">${psis ? 'O link de acesso é enviado por quem vai atender. O(a) psicólogo(a) recebe um aviso assim que você salvar.' : 'Ao salvar, aparece o link para você mandar pelo WhatsApp. Com ele, o paciente confere os dados, cria a senha e entra na sala. Precisa de e-mail.'}</p></section>` : ''}
+    <div class="formerr hidden" role="alert"></div>
+    <div class="row formbar"><button class="btn primary lg">${icon('check')} ${novo ? 'Cadastrar paciente' : 'Salvar alterações'}</button><a class="btn lg" href="${psis ? '#/master' : p.id ? '#/paciente/' + p.id : '#/pacientes'}">Cancelar</a></div></form>`;
+}
+document.addEventListener('change', e => { if (e.target.name !== 'acesso') return; const r = e.target.form.querySelector('.mailreq'); if (r) r.hidden = !e.target.checked; });
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.closest?.('.patform')) return; const fim = el.selectionStart === el.value.length; if (!fim) return;
+  const d = onlyDigits(el.value);
+  if (['cpf', 'guardian_cpf'].includes(el.name)) el.value = d.slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+  if (['phone', 'emergency_phone', 'guardian_phone'].includes(el.name)) { const x = d.slice(0, 11); el.value = x.length > 2 ? `(${x.slice(0, 2)}) ${x.length > 6 ? x.slice(2, -4) + '-' + x.slice(-4) : x.slice(2)}` : x; }
+  if (el.name === 'cep') el.value = d.slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2');
+});
+/* confere tudo e leva até o primeiro campo com problema */
+function patientData(d, form, parcial = false) {
+  const falta = v => !(parcial && !String(v || '').trim()); // ao editar, campo vazio passa; preenchido é conferido
+  const erro = (n, m) => { const i = form.elements[n]; i?.scrollIntoView({ block: 'center', behavior: 'smooth' }); i?.focus({ preventScroll: true }); toast(m, 'bad'); throw new Error(m); };
+  if ('clinic_id' in d && !d.clinic_id) erro('clinic_id', 'Escolha quem vai atender.');
+  if (d.name.trim().length < 5 || !d.name.trim().includes(' ')) erro('name', 'Informe o nome completo.');
+  if (falta(d.cpf) && !cpfValid(d.cpf)) erro('cpf', 'CPF inválido. Confira os números.');
+  if (falta(d.birth_date) && (!d.birth_date || d.birth_date > ymd(new Date()))) erro('birth_date', 'Informe a data de nascimento.');
+  if (isMinor(d.birth_date)) { if (!d.guardian_name.trim().includes(' ')) erro('guardian_name', 'Paciente menor de 18 anos: informe o nome completo do responsável legal.'); if (!cpfValid(d.guardian_cpf)) erro('guardian_cpf', 'CPF do responsável inválido.'); if (onlyDigits(d.guardian_phone).length < 10) erro('guardian_phone', 'Informe o telefone do responsável com DDD.'); }
+  if (falta(d.phone) && onlyDigits(d.phone).length < 10) erro('phone', 'Informe o celular com DDD.');
+  const email = d.email.trim().toLowerCase(); if ((d.acesso || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) erro('email', d.acesso ? 'Informe o e-mail: é com ele que o paciente entra.' : 'E-mail inválido.');
+  const cep = onlyDigits(d.cep); if (cep && cep.length !== 8) erro('cep', 'O CEP tem 8 números.');
+  if (falta(d.emergency_name) && d.emergency_name.trim().length < 2) erro('emergency_name', 'Informe um contato de emergência.');
+  if (falta(d.emergency_phone) && onlyDigits(d.emergency_phone).length < 10) erro('emergency_phone', 'Informe o telefone do contato de emergência com DDD.');
+  if (falta(d.session_city) && d.session_city.trim().length < 2) erro('session_city', 'Informe de qual cidade vai fazer as sessões.');
+  const v = { name: d.name.trim(), cpf: onlyDigits(d.cpf), birth_date: d.birth_date, phone: onlyDigits(d.phone), email: email || null, cep: cep || null, ...extraOf(d) };
+  PERFIL_PAC.forEach(k => v[k] = String(d[k] || '').trim());
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x || null]));
+}
+act('patNew', () => go('#/pacientes/novo'));
+act('patEdit', el => go('#/paciente/' + el.dataset.id + '/editar'));
+route('/pacientes/novo', async () => html`<div class="pagehead"><div class="row"><a class="iconbtn" href="#/pacientes" aria-label="Voltar">${icon('back')}</a><div><h1>Cadastrar paciente</h1><span class="small muted">Para atendimento online</span></div></div></div>${patientForm({}, { form: 'patNewSave' })}`, { need: 'staff', nav: '/pacientes/novo' });
+onForm('patNewSave', async (d, form) => {
+  const v = patientData(d, form), cid = S.clinic.id, off = !navigator.onLine || Sync.offline;
+  if (!d.acesso || off) { /* sem acesso agora, ou sem internet: a ficha é gravada e o link vai depois, pela própria ficha */
+    if ((await db.list('patients', { eq: { clinic_id: cid, cpf: v.cpf }, limit: 1 })).length) throw new Error('Já existe um paciente com esse CPF neste consultório.');
+    const p = await db.insert('patients', { clinic_id: cid, ...v });
+    toast(off ? 'Paciente salvo neste aparelho. Quando a internet voltar, toque em “Enviar link” na ficha.' : 'Paciente cadastrado.', 'ok'); go('#/paciente/' + p.id); return;
+  }
+  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: cid, ...v });
+  history.replaceState(null, '', '#/paciente/' + r.patient_id); await router();
+  inviteResult({ id: r.patient_id, name: v.name, phone: v.phone, email: v.email }, r);
+});
+route('/paciente/:id/editar', async ({ id }) => {
+  const p = await db.one('patients', { eq: { id } }); if (!p) return html`<div class="card">Paciente não encontrado.</div>`;
+  return html`<div class="pagehead"><div class="row"><a class="iconbtn" href="#/paciente/${id}" aria-label="Voltar">${icon('back')}</a><div><h1>Editar cadastro</h1><span class="small muted">${pname(p)}</span></div></div></div>${patientForm(p, { form: 'patSave', novo: false })}
+    <div class="card" style="margin-top:14px"><h2>${p.active === false ? 'Cadastro arquivado' : 'Arquivar cadastro'}</h2><p class="small muted">${p.active === false ? 'Este paciente está fora da lista principal. O prontuário continua guardado.' : 'Tira o paciente da lista principal, sem apagar nada. O prontuário precisa ser guardado pelo prazo legal.'}</p><button class="btn" data-act="patArq" data-id="${id}" data-on="${p.active === false ? 1 : ''}">${p.active === false ? 'Voltar para a lista' : 'Arquivar'}</button></div>`;
+}, { need: 'staff', nav: 'pacientes' });
+onForm('patSave', async (d, form) => { const v = patientData(d, form, true); if (v.cpf && (await db.list('patients', { eq: { clinic_id: S.clinic.id, cpf: v.cpf }, neq: { id: d.id }, limit: 1 })).length) throw new Error('Já existe outro paciente com esse CPF neste consultório.'); await db.update('patients', { id: d.id }, v); toast('Cadastro salvo.', 'ok'); go('#/paciente/' + d.id); });
+act('patArq', async el => { const on = !!el.dataset.on; if (!on && !await confirmBox('Arquivar este cadastro? Nada é apagado, e dá para voltar quando quiser.', 'Arquivar')) return; await db.update('patients', { id: el.dataset.id }, { active: on }); toast(on ? 'De volta à lista.' : 'Arquivado.', 'ok'); go(on ? '#/paciente/' + el.dataset.id : '#/pacientes'); });
+
+/* ---------- administração: cadastra e entrega ao psicólogo; depois não lê a ficha ---------- */
+route('/master/paciente-novo', async () => {
+  const psis = (await db.list('clinics', { order: 'doctor_name' })).filter(c => c.approval === 'aprovado' && c.plan_status === 'ativo'), h = admHead('#/master/paciente-novo');
+  if (!psis.length) return html`${h}<div class="card"><h2>Primeiro, cadastre quem vai atender</h2><p>Todo paciente pertence a um(a) psicólogo(a), e ainda não há nenhum ativo no sistema.</p><div class="row"><button class="btn primary" data-act="mNew">${icon('plus')} Cadastrar psicólogo(a)</button><a class="btn" href="#/master">Ver cadastros pendentes</a></div></div>`;
+  return html`${h}<div class="termo" style="margin-bottom:14px"><b>Cadastrar paciente</b><p>A ficha vai direto para o(a) psicólogo(a) que você escolher. Por sigilo, depois de salvar ela só aparece para quem atende.</p></div>${patientForm({}, { form: 'mPatSave', psis })}`;
+}, { need: 'master', nav: 'master' });
+onForm('mPatSave', async (d, form) => {
+  const v = patientData(d, form), nome = form.elements.clinic_id.selectedOptions[0].textContent;
+  const r = await db.fn('conta', { action: 'criar_paciente', clinic_id: d.clinic_id, acesso: !!d.acesso, ...v }); router();
+  setTimeout(() => modal('Paciente cadastrado', String(html`<p><b>${v.name}</b> já está na lista de <b>${nome}</b>.</p><p class="small muted">${r.email_sent ? 'O link de acesso foi enviado por e-mail ao paciente.' : 'O(a) psicólogo(a) recebeu um aviso e envia o link de acesso pela ficha do paciente.'}</p><button class="btn primary block" data-act="closeModal">Cadastrar outro</button>`)), 400);
+});
 
 /* ===== PsiCuidar · prontuário psicológico, documentos (Res. CFP 6/2019) e PDF ===== */
 
@@ -2223,7 +2327,7 @@ route('/paciente/:id', async ({ id }, q) => {
     const cons = await db.list('consents', { eq: { patient_id: id }, order: 'accepted_at.desc' }).catch(() => []);
     body = html`<div class="grid g2 collapse"><div class="card"><h2>Dados</h2><dl class="dl">${p.social_name ? html`<dt>Nome civil</dt><dd>${p.name}</dd>` : ''}<dt>WhatsApp</dt><dd>${p.phone ? html`<a target="_blank" rel="noopener" href="${waLink(p.phone, '')}">${fPhone(p.phone)}</a>` : '—'}</dd><dt>E-mail</dt><dd>${p.email || '—'}</dd><dt>CPF</dt><dd>${fCPF(p.cpf) || '—'}</dd><dt>Nascimento</dt><dd>${p.birth_date ? `${fDate(p.birth_date)} (${age} anos)` : '—'}</dd>
         <dt>Acesso</dt><dd>${p.validated_at ? html`<span class="pill ok">${icon('check')} validado em ${fDate(p.validated_at)}</span>` : html`<span class="pill warn">aguardando validação</span> <button class="btn sm" data-act="patInvite" data-id="${p.id}">${icon('send')} ${p.user_id ? 'Reenviar link' : 'Enviar link'}</button>`}</dd>
-        <dt>Contrato</dt><dd>${cons[0] ? html`aceito em ${fDT(cons[0].accepted_at)} por ${cons[0].accepted_name} <button class="btn sm ghost2" data-act="consentView" data-id="${cons[0].id}">ver</button>` : html`<span class="pill warn">ainda não aceito</span>`}</dd>${p.notes ? html`<dt>Observações</dt><dd>${p.notes}</dd>` : ''}</dl></div>
+        <dt>Contrato</dt><dd>${cons[0] ? html`aceito em ${fDT(cons[0].accepted_at)} por ${cons[0].accepted_name} <button class="btn sm ghost2" data-act="consentView" data-id="${cons[0].id}">ver</button>` : html`<span class="pill warn">ainda não aceito</span>`}</dd>${[['Gênero', p.gender], ['Estado civil', p.marital_status], ['Escolaridade', p.education], ['Profissão', p.occupation], ['Endereço', [p.address, p.district, [p.city, p.uf].filter(Boolean).join('/'), p.cep?.replace(/^(\d{5})(\d{3})$/, 'CEP $1-$2')].filter(Boolean).join(', ')], ['Como chegou', p.referral]].filter(x => x[1]).map(([a, b]) => html`<dt>${a}</dt><dd>${b}</dd>`)}${p.notes ? html`<dt>Observações</dt><dd>${p.notes}</dd>` : ''}</dl></div>
       <div class="card"><h2>Em caso de urgência</h2><dl class="dl"><dt>Contato</dt><dd>${p.emergency_name || '—'}</dd><dt>Telefone</dt><dd>${p.emergency_phone ? html`<a href="tel:${p.emergency_phone}">${fPhone(p.emergency_phone)}</a>` : '—'}</dd><dt>Cidade</dt><dd>${p.session_city || '—'}</dd>${isMinor(p.birth_date) || p.guardian_name ? html`<dt>Responsável</dt><dd>${p.guardian_name ? html`${p.guardian_name}<br>CPF ${fCPF(p.guardian_cpf)} · <a href="tel:${p.guardian_phone}">${fPhone(p.guardian_phone)}</a>` : html`<span class="pill bad">menor de idade sem responsável cadastrado</span>`}</dd>` : ''}</dl>
         ${!p.emergency_phone ? html`<div class="termo warnbox">Peça um contato de emergência antes da primeira sessão. A Resolução CFP nº 9/2024 pede que você preveja como agir numa urgência.</div>` : ''}</div></div>
       <div class="card"><div class="row between"><h2>Sessões (${appts.length})</h2><button class="btn sm primary" data-act="newAppt" data-pid="${p.id}">${icon('plus')} Marcar sessão</button></div>${appts.length ? html`<div class="list">${appts.map(a => html`<a class="li" href="#/consulta/${a.id}"><span class="grow"><span class="t">${fDT(a.starts_at)}</span><span class="tiny muted">${a.type_name || 'Sessão'}${a.series_id ? ' · recorrente' : ''}</span></span>${stPill(a)}</a>`)}</div>` : html`<p class="muted small">Nenhuma sessão ainda.</p>`}</div>`;
@@ -2487,18 +2591,18 @@ onForm('saveContract', async d => { if (d.contract_text.trim().length < 200) thr
 
 /* ---------- administração (master): psicólogos, identidade, textos, acessos. Nunca conteúdo clínico ---------- */
 const CADASTRO_CFP = 'https://cadastro.cfp.org.br/';
-const ADM_ABAS = [['#/master', 'Psicólogos'], ['#/master/identidade', 'Identidade e cores'], ['#/master/textos', 'Textos e rodapé'], ['#/master/compartilhamentos', 'Compartilhamentos'], ['#/auditoria', 'Quem entrou'], ['#/master/alteracoes', 'Alterações'], ['#/master/conta', 'Minha conta']];
+const ADM_ABAS = [['#/master', 'Psicólogos'], ['#/master/paciente-novo', 'Cadastrar paciente'], ['#/master/identidade', 'Identidade e cores'], ['#/master/textos', 'Textos e rodapé'], ['#/master/compartilhamentos', 'Compartilhamentos'], ['#/auditoria', 'Quem entrou'], ['#/master/alteracoes', 'Alterações'], ['#/master/conta', 'Minha conta']];
 const admHead = (on, extra = '') => html`<div class="pagehead"><h1>Administração</h1>${extra}</div><nav class="seg tabs" aria-label="Administração">${ADM_ABAS.map(([h, l]) => html`<a class="${h === on ? 'on' : ''}" href="${h}">${l}</a>`)}</nav>`;
 const PSI_SIT = { pendente: ['aguardando aprovação', 'warn'], recusado: ['recusado', 'bad'], ativo: ['ativo', 'ok'], suspenso: ['suspenso', 'bad'] };
 const psiSit = c => c.approval !== 'aprovado' ? c.approval : c.plan_status;
 route('/master', async (_, q) => {
-  const [clinics, counts] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.rpc('master_counts').catch(() => [])]);
+  const [clinics, counts, pcs] = await Promise.all([db.list('clinics', { order: 'created_at.desc' }), db.rpc('master_counts').catch(() => []), db.rpc('master_pacientes').catch(() => [])]), npac = id => Number(pcs.find(x => x.clinic_id === id)?.total || 0);
   const cnt = id => counts.find(x => x.clinic_id === id) || { total: 0, done: 0 }, f = q.get('f') || 'todos';
   const shown = clinics.filter(c => f === 'todos' || psiSit(c) === f), n = s => clinics.filter(c => psiSit(c) === s).length;
-  return html`${admHead('#/master', html`<button class="btn primary" data-act="mNew">${icon('plus')} Cadastrar psicólogo(a)</button>`)}
+  return html`${admHead('#/master', html`<div class="row"><a class="btn" href="#/master/paciente-novo">${icon('user')} Cadastrar paciente</a><button class="btn primary" data-act="mNew">${icon('plus')} Cadastrar psicólogo(a)</button></div>`)}
     <div class="grid g4" style="margin-bottom:14px"><div class="card kpi"><div class="l">Psicólogos</div><div class="v">${clinics.length}</div></div><div class="card kpi"><div class="l">Aguardando aprovação</div><div class="v">${n('pendente')}</div></div><div class="card kpi"><div class="l">Ativos</div><div class="v">${n('ativo')}</div></div><div class="card kpi"><div class="l">Suspensos</div><div class="v">${n('suspenso')}</div></div></div>
     <div class="card"><div class="seg">${[['todos', 'Todos'], ['pendente', 'Pendentes'], ['ativo', 'Ativos'], ['suspenso', 'Suspensos'], ['recusado', 'Recusados']].map(([k, l]) => html`<a class="${f === k ? 'on' : ''}" href="#/master?f=${k}">${l}</a>`)}</div>
-      ${shown.length ? html`<div class="list">${shown.map(c => { const s = PSI_SIT[psiSit(c)], x = cnt(c.id); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.doctor_name}</span><span class="tiny muted">${c.council || 'CRP a preencher'} · ${c.specialty || 'abordagem não informada'}</span><span class="tiny muted">${c.email || ''} · ${fPhone(c.whatsapp)} · criado em ${fDate(c.created_at)} · ${x.total} sessões (${x.done} finalizadas)${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
+      ${shown.length ? html`<div class="list">${shown.map(c => { const s = PSI_SIT[psiSit(c)], x = cnt(c.id); return html`<div class="li mrow"><span class="cmark sm" style="background:${c.color_primary}">${initials(c.doctor_name)}</span><span class="grow"><span class="t">${c.doctor_name}</span><span class="tiny muted">${c.council || 'CRP a preencher'} · ${c.specialty || 'abordagem não informada'}</span><span class="tiny muted">${c.email || ''} · ${fPhone(c.whatsapp)} · criado em ${fDate(c.created_at)} · ${npac(c.id)} ${npac(c.id) === 1 ? 'paciente' : 'pacientes'} · ${x.total} sessões (${x.done} finalizadas)${c.master_notes ? ' · ' + c.master_notes : ''}</span></span>
         <span class="pill ${s[1]}">${s[0]}</span>${c.approval !== 'aprovado' ? html`<button class="btn sm primary" data-act="mApprove" data-id="${c.id}">Aprovar</button>` : html`<a class="btn sm" href="#/m/${c.slug}" target="_blank">Página</a>`}${c.approval === 'pendente' ? html`<button class="btn sm" data-act="mReject" data-id="${c.id}">Recusar</button>` : ''}<a class="btn sm" href="#/master/psicologo/${c.id}">${icon('edit')} Editar</a></div>`; })}</div>` : html`<p class="muted">Ninguém neste filtro.</p>`}</div>
     <p class="tiny muted">A administração cuida das contas e da aparência do sistema. Prontuário, anotações, documentos e dados de pacientes ficam fora do alcance dela, por causa do sigilo profissional.</p>`;
 }, { need: 'master' });
@@ -2635,7 +2739,7 @@ const AUD_TIPO = {
   link_gerado: 'Link gerado',
   identidade_alterada: 'Identidade alterada', cadastro_editado: 'Cadastro editado', email_alterado: 'E-mail trocado',
   cadastro_excluido: 'Cadastro excluído', psicologo_criado: 'Psicólogo(a) cadastrado(a)', senha_redefinida: 'Senha redefinida',
-  compartilhamento_aprovado: 'Compartilhamento aprovado', compartilhamento_recusado: 'Compartilhamento recusado', compartilhamento_encerrado: 'Compartilhamento encerrado', compartilhado_aberto: 'Paciente compartilhado aberto',
+  paciente_cadastrado: 'Paciente cadastrado pela administração', compartilhamento_aprovado: 'Compartilhamento aprovado', compartilhamento_recusado: 'Compartilhamento recusado', compartilhamento_encerrado: 'Compartilhamento encerrado', compartilhado_aberto: 'Paciente compartilhado aberto',
 };
 const AUD_MOTIVO = {
   credenciais: 'e-mail ou senha incorretos', aguardando_aprovacao: 'aguardando aprovação',

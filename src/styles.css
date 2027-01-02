@@ -308,3 +308,6 @@ input,select,textarea{max-width:100%;min-width:0} input[type=date],input[type=ti
 .linkcard>.grow{flex:1 1 300px}
 @media (max-width:700px){.li.mrow>.grow{flex:1 1 calc(100% - 60px)} .li.mrow>.grow:first-child{flex-basis:100%} .li:has(>.icon:last-child)>.pill{order:5}}
 @media (max-width:600px){.pagehead>.row:first-child:has(>.iconbtn){flex-wrap:wrap;flex-basis:100%;row-gap:6px} .pagehead>.row:first-child>.iconbtn+*{flex:1 1 calc(100% - 64px)}}
+
+/* cadastro de paciente */
+.patform>.card{margin-bottom:14px} .patform .card h2{margin-bottom:12px} .req{color:var(--bad);font-style:normal} .cityuf{grid-template-columns:minmax(0,1fr) 104px} .formbar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 22%);padding:16px 0 calc(12px + var(--sb));z-index:5} .formbar .primary{flex:1 1 220px}

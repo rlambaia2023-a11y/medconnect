@@ -1,6 +1,6 @@
 /* ===== PsiCuidar · moldura (topo, menu, sino) ===== */
 const NAV_STAFF = [
-  ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['compartilhados', 'user', 'Compartilhados'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'], ['testar-sala', 'video', 'Testar áudio e vídeo'],
+  ['painel', 'home', 'Início'], ['agenda', 'cal', 'Agenda'], ['pacientes', 'users', 'Pacientes'], ['pacientes/novo', 'plus', 'Cadastrar paciente'], ['compartilhados', 'user', 'Compartilhados'], ['financeiro', 'money', 'Financeiro'], ['avaliacoes', 'star', 'Avaliações'], ['testar-sala', 'video', 'Testar áudio e vídeo'],
   ['-', 'Meu consultório'], ['meu-consultorio', 'brush', 'Marca e página'], ['servicos', 'tag', 'Sessões e valores'], ['horarios', 'clock', 'Horários'], ['contrato', 'file', 'Contrato terapêutico'], ['pagamentos', 'card', 'Regras de pagamento'],
 ];
 let NOTIF = { list: [], unread: 0, at: 0 };
@@ -17,7 +17,7 @@ function brandBlock() {
 }
 function shell(body, nav) {
   const staff = isStaff();
-  const key = String(nav).replace(/^\//, '').split('/')[0];
+  const key = nav === '/pacientes/novo' ? 'pacientes/novo' : String(nav).replace(/^\//, '').split('/')[0];
   const side = staff ? html`<nav class="side">
       ${NAV_STAFF.map(n => n[0] === '-' ? html`<div class="label">${n[1]}</div>` : html`<a href="#/${n[0]}" class="${key === n[0] ? 'on' : ''}">${icon(n[1])}<span>${n[2]}</span></a>`)}
       ${S.master ? html`<div class="label">Plataforma</div><a href="#/master" class="${key === 'master' ? 'on' : ''}">${icon('globe')}<span>Administração</span></a><a href="#/auditoria" class="${key === 'auditoria' ? 'on' : ''}">${icon('shield')}<span>Quem entrou</span></a>` : ''}

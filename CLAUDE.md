@@ -22,7 +22,7 @@ Consultório de psicologia online para vários psicólogos, com agenda, prontuá
 |---|---|---|
 | Psicólogo(a) | Cuidar dos próprios pacientes, agenda, prontuário e página | Ver paciente de outro sem aprovação; mudar o próprio CRP |
 | Paciente | Agendar, aceitar contrato, entrar na sala, escrever o diário, receber documentos | Ver prontuário ou qualquer dado de outro paciente |
-| Administração (master) | Aprovar psicólogos, pôr CRP, mudar identidade, ver acessos, aprovar compartilhamento | Ler paciente, prontuário, anamnese ou documento |
+| Administração (master) | Aprovar psicólogos, pôr CRP, mudar identidade, ver acessos, aprovar compartilhamento, cadastrar paciente para um psicólogo | Ler paciente (nem o que ela mesma cadastrou), prontuário, anamnese ou documento |
 
 Quem garante isso é o banco (RLS), não a tela.
 
@@ -30,6 +30,9 @@ Quem garante isso é o banco (RLS), não a tela.
 
 - Cadastro de psicólogo nasce pendente. Só a administração aprova, e sem CRP o banco recusa.
 - Terminado o cadastro, o sistema volta na hora para a tela de entrar, com o e-mail preenchido e o aviso certo.
+- Sair leva na hora para a tela de entrar, em todas as abas, e apaga a cópia deste aparelho.
+- Todo paciente pertence a um consultório. Quem cadastra é o psicólogo ou a administração; a administração escolhe quem atende, não lê a ficha depois e nunca recebe o link de acesso do paciente.
+- Cadastro de paciente não se apaga pela tela: arquiva. O prontuário tem prazo legal de guarda.
 - Um usuário nunca vê nada do outro.
 - Paciente só é compartilhado entre psicólogos se quem atende pedir e a administração aprovar, um a um ou todos. O colega só lê. Anotação restrita, arquivo, diário e financeiro nunca são compartilhados.
 - A administração vê um código no lugar do nome do paciente no pedido de compartilhamento.
@@ -52,6 +55,7 @@ JavaScript puro, sem framework. `scripts/build.py` junta tudo em `dist/index.tsx
 | `src/pages-public.js` | Apresentação, cadastro, página do psicólogo, agendamento |
 | `src/pages-patient.js` | Área do paciente |
 | `src/pages-staff.js` | Painel, agenda, pacientes, consulta, financeiro |
+| `src/pages-paciente-form.js` | Cadastrar e editar paciente (psicólogo e administração) |
 | `src/pages-clinico.js` | Ficha, anamnese, prontuário, documentos, PDF |
 | `src/pages-share.js` | Compartilhamento e aprovação |
 | `src/pages-config.js` | Configurações do consultório e administração |
@@ -79,6 +83,7 @@ JavaScript puro, sem framework. `scripts/build.py` junta tudo em `dist/index.tsx
 | 005 | Google Meet como sala |
 | 006 | Códigos por e-mail, biometria, anamnese, compartilhamento |
 | 007 | Índices e regras de acesso mais rápidas |
+| 008 | Cadastro completo do paciente, arquivar, contagem para a administração |
 
 - Tabela nova: ligar RLS, tirar permissão do anônimo, criar índice em cada ligação.
 - Função `security definer`: fixar `search_path`, conferir quem chama e revogar de `public`.
@@ -121,7 +126,7 @@ Rodam em Postgres local, com as regras de acesso valendo e um simulador do Supab
 
 Como rodar: copiar `tests/` para `/tmp/f`, instalar ali `playwright-core`, `@supabase/supabase-js` e `@simplewebauthn/server`, rodar `bash up.sh` e depois `node e2e.mjs`. Rodar `up.sh` de novo antes de cada teste, porque ele zera o banco. Os caminhos dentro do `up.sh` apontam para `/home/claude/psicuidar`: ajuste se o projeto estiver em outro lugar.
 
-Último resultado, em 01/01/2027: 138 certas no uso completo, 34 no modo sem internet, nenhuma falha, e nenhum problema de tela.
+Último resultado, em 01/01/2027: 169 certas no uso completo, 34 no modo sem internet, nenhuma falha, e nenhum problema de tela.
 
 ## 8. Situação em 01/01/2027
 
